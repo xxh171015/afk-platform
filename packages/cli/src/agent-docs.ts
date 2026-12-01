@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { GLOSSARY_MAP_PATH } from "@afk/shared";
 import { skillFile } from "@afk/shared/skills-lib";
 import { isTracked } from "./git-exclude.ts";
-import { TRACKER_DOC_PATH } from "./init.ts";
+import { OLD_TRACKER_DOC_PATH } from "./init.ts";
 
 // What `plat init` writes into the planning repo besides the tracker doc: what setup-matt-pocock-skills would write,
 // so nobody has to run it (the skill's own rules, at the pinned SHA), and the planning conventions. Only the planning
@@ -19,10 +19,12 @@ export interface AgentDoc {
   tracked: boolean; // false: on this machine only, in .git/info/exclude
 }
 
-const DOMAIN_PATH = "docs/agents/domain.md";
+export const DOMAIN_PATH = "docs/agents/domain.md";
 const TRIAGE_PATH = "docs/agents/triage-labels.md";
 export const CLAUDE_RULES_PATH = "CLAUDE.local.md";
 export const CURSOR_RULES_PATH = ".cursor/rules/afk-platform.mdc";
+export const AFK_PLANNING_PATH = ".afk/planning.md";
+export const AFK_DOMAIN_PATH = ".afk/domain.md";
 
 function agentSkillsSection(multiContext: boolean): string {
   return [
@@ -30,7 +32,7 @@ function agentSkillsSection(multiContext: boolean): string {
     "",
     "### Issue tracker",
     "",
-    `Specs and tickets live in the AFK platform (the \`plat\` CLI), not in the code host's issues. See \`${TRACKER_DOC_PATH}\`.`,
+    `Specs and tickets live in the AFK platform (the \`plat\` CLI), not in the code host's issues. See \`${OLD_TRACKER_DOC_PATH}\`.`,
     "",
     "### Triage labels",
     "",
@@ -59,6 +61,16 @@ function planningSection(afkHome: string): string {
     "- Keep no notes of them on this machine.",
     "- grilling、to-spec、to-tickets 在这个仓库里改的文件都不提交、不推送。",
     "- `plat spec confirm` 列出本地改动要你选时，把清单给人看，问哪些是这次规划改的，再用 `--send` / `--keep-local` 重跑；不要自己猜。",
+    "",
+  ].join("\n");
+}
+
+/** `.afk/planning.md`: the planning conventions plus this command sequence and where domain docs live. */
+export function afkPlanningMarkdown(afkHome: string): string {
+  return [
+    planningSection(afkHome).trimEnd(),
+    "- 这一套命令的顺序：`/afk-grill-with-docs` → `/afk-to-spec` → `/afk-to-tickets`，不要接到不带前缀的同名命令上。",
+    "- 领域文档看 `docs/agents/domain.md`，没有就看 `.afk/domain.md`。",
     "",
   ].join("\n");
 }

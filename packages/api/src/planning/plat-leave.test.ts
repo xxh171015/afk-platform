@@ -79,6 +79,35 @@ describe("plat leave --yes", () => {
     expect(left.stdout).toContain("plat sync");
     expect(left.stdout).toContain("plat setup");
   });
+
+  it("on a mixed old+new repo deletes .afk/, the new exclude lines, and the old layout", async () => {
+    const backend = await joinedCheckout("mixed");
+    const exclude = readFileSync(
+      join(backend.dir, ".git/info/exclude"),
+      "utf8",
+    ).split("\n");
+    expect(exclude).toContain("/.afk/");
+    expect(exclude).toContain("/.agents/skills/afk-*");
+    expect(exclude).toContain("/.claude/skills/afk-*");
+    expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(true);
+    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
+      true,
+    );
+
+    const left = await plat(backend.dir, ["leave", "--yes"]);
+
+    expect(left.code).toBe(0);
+    expect(existsSync(join(backend.dir, ".afk"))).toBe(false);
+    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
+      false,
+    );
+    const after = existsSync(join(backend.dir, ".git/info/exclude"))
+      ? readFileSync(join(backend.dir, ".git/info/exclude"), "utf8").split("\n")
+      : [];
+    expect(after).not.toContain("/.afk/");
+    expect(after).not.toContain("/.agents/skills/afk-*");
+    expect(after).not.toContain("/.claude/skills/afk-*");
+  });
 });
 
 async function joinedCheckout(folder = "backend") {
@@ -220,7 +249,11 @@ describe("plat leave judges platform files by the historical table", () => {
       join(backend.dir, ".git/info/exclude"),
       "utf8",
     );
-    expect(exclude).not.toContain("/.agents/skills/");
+    expect(exclude.split("\n")).not.toContain("/.agents/skills/afk-setup");
+    expect(exclude.split("\n")).not.toContain(
+      "/.agents/skills/grill-with-docs",
+    );
+    expect(exclude.split("\n")).toContain("/.agents/skills/afk-*");
 
     const left = await plat(backend.dir, ["leave", "--yes"]);
 

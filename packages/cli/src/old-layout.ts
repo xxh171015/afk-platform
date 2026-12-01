@@ -20,7 +20,7 @@ import {
   withoutSection,
 } from "./agent-docs.ts";
 import { dropExcludeLines, isTracked } from "./git-exclude.ts";
-import { TRACKER_DOC_PATH } from "./init.ts";
+import { OLD_TRACKER_DOC_PATH, TRACKER_DOC_PATH } from "./init.ts";
 import { trackerDocTarget } from "./tracker-doc.ts";
 
 // Historical content of the five old-layout planning skills and the two seed files plat has written.
@@ -45,6 +45,7 @@ export const OLD_SEED_PATHS = [
 const FILES_DIR = ".agents/skills";
 const LINK_DIRS = [".claude/skills", ".cursor/skills"] as const;
 const PLANNING_EXCLUDE = new Set([
+  `/${OLD_TRACKER_DOC_PATH}`,
   `/${TRACKER_DOC_PATH}`,
   "/docs/agents/domain.md",
   "/docs/agents/triage-labels.md",
@@ -52,6 +53,9 @@ const PLANNING_EXCLUDE = new Set([
   `/${CURSOR_RULES_PATH}`,
   "/.afk/",
   "/.afk",
+  "/.agents/skills/afk-*",
+  "/.claude/skills/afk-*",
+  "/.cursor/skills/afk-*",
 ]);
 
 const HISTORICAL_SKILLS: Record<OldSkillName, readonly string[]> = {
@@ -340,17 +344,22 @@ function planLocalRules(repo: string, removal: LayoutRemoval): void {
 }
 
 function planTrackerAndSeeds(repo: string, removal: LayoutRemoval): void {
-  const tracker = readText(join(repo, TRACKER_DOC_PATH));
+  const tracker = readText(join(repo, OLD_TRACKER_DOC_PATH));
   if (tracker !== null) {
     if (!platformTracker(tracker))
       removal.keep.push({
-        path: TRACKER_DOC_PATH,
+        path: OLD_TRACKER_DOC_PATH,
         reason: "no plat version line",
       });
-    else if (isTracked(repo, TRACKER_DOC_PATH)) {
-      const command = restoreCommand(repo, TRACKER_DOC_PATH, platformTracker);
-      if (command) removal.restore.push({ path: TRACKER_DOC_PATH, command });
-    } else removal.remove.push(TRACKER_DOC_PATH);
+    else if (isTracked(repo, OLD_TRACKER_DOC_PATH)) {
+      const command = restoreCommand(
+        repo,
+        OLD_TRACKER_DOC_PATH,
+        platformTracker,
+      );
+      if (command)
+        removal.restore.push({ path: OLD_TRACKER_DOC_PATH, command });
+    } else removal.remove.push(OLD_TRACKER_DOC_PATH);
   }
 
   for (const path of OLD_SEED_PATHS) {
@@ -498,8 +507,12 @@ export function applyOldLayout(
 }
 
 export function planningRepoName(repo: string): string {
-  const doc = readText(join(repo, TRACKER_DOC_PATH));
-  return (doc && trackerDocTarget(doc)?.repo) || basename(repo);
+  for (const path of [TRACKER_DOC_PATH, OLD_TRACKER_DOC_PATH]) {
+    const doc = readText(join(repo, path));
+    const target = doc ? trackerDocTarget(doc) : null;
+    if (target) return target.repo;
+  }
+  return basename(repo);
 }
 
 export function removedStamp(now = new Date()): string {

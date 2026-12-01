@@ -10,14 +10,13 @@ import {
 } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
 import { CLAUDE_RULES_PATH, CURSOR_RULES_PATH } from "./agent-docs.ts";
-import { TRACKER_DOC_PATH } from "./init.ts";
 import {
   skillsWarnings,
   trackerDocWarnings,
   versionWarnings,
 } from "./planning-checks.ts";
 import { SKILLS_FIX } from "./skills-install.ts";
-import { type TrackerDocProject, trackerDocTarget } from "./tracker-doc.ts";
+import { readTrackerTarget, type TrackerDocProject } from "./tracker-doc.ts";
 
 const GATES_PATH = ".sandcastle/gates.yaml";
 const AGENTS_MD = "AGENTS.md";
@@ -85,11 +84,7 @@ async function trackerDocProjectIdOf(
   read: (path: string) => Promise<string>,
 ): Promise<number | undefined> {
   if (input.projectId !== undefined) return input.projectId;
-  try {
-    return trackerDocTarget(await read(TRACKER_DOC_PATH))?.project;
-  } catch {
-    return undefined;
-  }
+  return (await readTrackerTarget(read))?.project;
 }
 
 export async function collectDoctorReport(

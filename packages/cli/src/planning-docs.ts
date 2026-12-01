@@ -124,13 +124,16 @@ function contextsIn(map: string): string[] {
   return contexts;
 }
 
-// Machine-only planning files: never listed, never sent (ADR 0013). Tracker docs live under docs/agents/.
+// Machine-only planning files: never listed, never sent (ADR 0013). T5 adds `.afk/**`; docs/agents and local rule
+// files stay machine-only until T6.
 export function isMachineOnlyPlanningPath(path: string): boolean {
   return (
     path === "CLAUDE.local.md" ||
     path === ".cursor/rules/afk-platform.mdc" ||
     path === "docs/agents" ||
-    path.startsWith("docs/agents/")
+    path.startsWith("docs/agents/") ||
+    path === ".afk" ||
+    path.startsWith(".afk/")
   );
 }
 

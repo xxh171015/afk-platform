@@ -167,8 +167,9 @@ describe("plat init", () => {
     expect(again.stdout).toContain("already registered as frontend");
     expect(again.stdout).toContain("registered: admin");
     expect(again.stdout).toContain(
-      "tracker doc docs/agents/issue-tracker.md: updated",
+      "tracker doc .afk/issue-tracker.md: updated",
     );
+    expect(again.stdout).toContain("docs/agents/issue-tracker.md: updated");
     const { body } = await project(1);
     expect(body.repos.map((r: { name: string }) => r.name)).toEqual([
       "backend",
@@ -370,9 +371,7 @@ describe("plat init", () => {
     const result = await plat(backend.dir, ["init"], true);
 
     expect(result.questions).toEqual(["Write the agent docs?"]);
-    expect(result.stdout).toContain(
-      "tracker doc docs/agents/issue-tracker.md: updated",
-    );
+    expect(result.stdout).toContain("docs/agents/issue-tracker.md: updated");
     expect(readFileSync(docPath, "utf8")).toBe(generated);
   });
 
@@ -426,6 +425,66 @@ describe("plat init", () => {
     );
     await plat(backend.dir, ["init", "--yes"]);
     expect(read(".git/info/exclude")).toBe(exclude);
+  });
+
+  it("writes .afk/ platform files and the three exclude lines, and keeps the old tracker the full document", async () => {
+    const backend = checkout("backend", "https://github.com/acme/backend.git", {
+      "AGENTS.md": "# agents\n",
+    });
+
+    const result = await plat(backend.dir, ["init", "--yes"]);
+
+    expect(result.code).toBe(0);
+    const read = (path: string) =>
+      readFileSync(join(backend.dir, path), "utf8");
+    const afkTracker = read(".afk/issue-tracker.md");
+    expect(afkTracker.split("\n")[0]).toMatch(/^<!-- plat tracker-doc /);
+    expect(afkTracker).toContain("## On the platform (`plat`)");
+    expect(afkTracker).not.toContain("| A skill says");
+    expect(afkTracker).not.toContain("wayfinder: the map");
+    expect(afkTracker).not.toContain("## On GitHub");
+    const oldTracker = read("docs/agents/issue-tracker.md");
+    expect(oldTracker).toContain("| A skill says");
+    expect(oldTracker).toContain("wayfinder: the map");
+    expect(oldTracker).toContain("## On GitHub");
+    expect(oldTracker).toContain(
+      skillFile("setup-matt-pocock-skills/issue-tracker-github.md"),
+    );
+    const planning = read(".afk/planning.md");
+    expect(planning).toContain("/afk-grill-with-docs");
+    expect(planning).toContain("/afk-to-spec");
+    expect(planning).toContain("/afk-to-tickets");
+    expect(planning).toContain("docs/agents/domain.md");
+    expect(planning).toContain(".afk/domain.md");
+    expect(planning).toContain("run `plat sync`");
+    expect(planning).toContain("把清单给人看，问哪些是这次规划改的");
+    expect(read(".afk/domain.md")).toBe(
+      skillFile("setup-matt-pocock-skills/domain.md"),
+    );
+    const exclude = read(".git/info/exclude").split("\n");
+    expect(exclude).toContain("/.afk/");
+    expect(exclude).toContain("/.agents/skills/afk-*");
+    expect(exclude).toContain("/.claude/skills/afk-*");
+    expect(exclude).not.toContain("/.cursor/skills/afk-*");
+    expect(gitOrThrow(backend.dir, ["status", "--porcelain"])).toBe("");
+  });
+
+  it("does not write .afk/domain.md when the repo already has docs/agents/domain.md, and adds the cursor exclude line when that skills dir is in use", async () => {
+    const backend = checkout("backend", "https://github.com/acme/backend.git", {
+      "docs/agents/domain.md": "our own domain rules\n",
+      ".cursor/skills/.keep": "x\n",
+    });
+
+    const result = await plat(backend.dir, ["init", "--yes"]);
+
+    expect(result.code).toBe(0);
+    expect(existsSync(join(backend.dir, ".afk/domain.md"))).toBe(false);
+    expect(
+      readFileSync(join(backend.dir, "docs/agents/domain.md"), "utf8"),
+    ).toBe("our own domain rules\n");
+    expect(
+      readFileSync(join(backend.dir, ".git/info/exclude"), "utf8").split("\n"),
+    ).toContain("/.cursor/skills/afk-*");
   });
 
   it("puts the planning conventions in the rule files: research and prototypes in a temporary worktree outside the checkout, kept on a pushed branch", async () => {
@@ -524,6 +583,44 @@ describe("plat init", () => {
     ).toEqual(["M CLAUDE.md", "M docs/agents/issue-tracker.md"]);
     expect(result.stdout).toContain(
       `next, in ${backend.dir}: git add docs/agents/issue-tracker.md CLAUDE.md`,
+    );
+  });
+
+  it("plat sync refreshes only .afk/ when the committed tracker is the GitHub edition", async () => {
+    const backend = checkout("backend", "https://github.com/acme/backend.git");
+    expect((await plat(backend.dir, ["init", "--yes"])).code).toBe(0);
+    const github = `# Issue tracker: GitHub\n\nIssues live on GitHub.\n`;
+    writeFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), github);
+    gitOrThrow(backend.dir, ["add", "-f", "docs/agents/issue-tracker.md"]);
+    gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "github tracker"]);
+    const afkPath = join(backend.dir, ".afk/issue-tracker.md");
+    const versionLine = readFileSync(afkPath, "utf8").split("\n")[0];
+    writeFileSync(afkPath, `${versionLine}\nstale platform tracker\n`);
+
+    const synced = await plat(backend.dir, ["sync"]);
+
+    expect(synced.code).toBe(0);
+    expect(
+      readFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), "utf8"),
+    ).toBe(github);
+    const afk = readFileSync(afkPath, "utf8");
+    expect(afk).toMatch(/^<!-- plat tracker-doc /);
+    expect(afk).toContain("## On the platform (`plat`)");
+    expect(afk).not.toContain("| A skill says");
+  });
+
+  it("does not overwrite a .afk/ path git tracks", async () => {
+    const backend = checkout("backend", "https://github.com/acme/backend.git");
+    expect((await plat(backend.dir, ["init", "--yes"])).code).toBe(0);
+    gitOrThrow(backend.dir, ["add", "-f", ".afk/planning.md"]);
+    gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "track afk planning"]);
+    writeFileSync(join(backend.dir, ".afk/planning.md"), "the person's copy\n");
+
+    const again = await plat(backend.dir, ["init", "--yes"]);
+
+    expect(again.code).toBe(0);
+    expect(readFileSync(join(backend.dir, ".afk/planning.md"), "utf8")).toBe(
+      "the person's copy\n",
     );
   });
 

@@ -1,5 +1,6 @@
 import { SETUP_BRANCH } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
+import { TRACKER_DOC_PATH } from "./init.ts";
 import {
   packageSkillFiles,
   packageSkills,
@@ -7,17 +8,15 @@ import {
   SKILLS_FIX,
 } from "./skills-install.ts";
 import {
+  readTrackerTarget,
   renderTrackerDoc,
   type TrackerDocProject,
-  trackerDocTarget,
 } from "./tracker-doc.ts";
 
 // What `plat spec create` and `plat tickets import` check about the planning machine before they publish. Both only
 // ever warn: a failed look is no reason to fail the command (docs/specs/m1-platform.md「plat CLI」).
 
 type ReadFile = (path: string) => Promise<string>;
-
-const DOC_PATH = "docs/agents/issue-tracker.md";
 
 // Setting a repo up, and bringing its tracker doc up to date, is the afk-setup skill's job (skills/afk-setup). The
 // planning agent reads these warnings and runs it itself: the person types nothing.
@@ -33,33 +32,37 @@ export async function trackerDocWarnings(
   loadProject: (id: number) => Promise<TrackerDocProject>,
   project: number | undefined,
 ): Promise<string[]> {
-  let doc: string;
-  try {
-    doc = await readFile(DOC_PATH);
-  } catch {
+  const found = await readTrackerTarget(readFile);
+  if (!found) {
     return [
-      `warning: this repo is not set up for the platform (no ${DOC_PATH}): ${SETUP}`,
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP}`,
     ];
   }
-  const target = trackerDocTarget(doc);
-  if (!target) {
-    return [
-      `warning: ${DOC_PATH} has no version line naming its project and repo (the platform did not write it): ${SETUP} to replace it`,
-    ];
-  }
-  const projectId = project ?? target.project;
+  const projectId = project ?? found.project;
   let current: string;
   try {
-    current = renderTrackerDoc(await loadProject(projectId), target.repo);
+    current = renderTrackerDoc(
+      await loadProject(projectId),
+      found.repo,
+      found.path === TRACKER_DOC_PATH ? { platformOnly: true } : undefined,
+    );
   } catch {
     return [
-      `warning: could not compare ${DOC_PATH} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SETUP} again`,
+      `warning: could not compare ${found.path} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SETUP} again`,
+    ];
+  }
+  let doc: string;
+  try {
+    doc = await readFile(found.path);
+  } catch {
+    return [
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP}`,
     ];
   }
   return current === doc
     ? []
     : [
-        `warning: ${DOC_PATH} is out of date (the template, the project settings or the file itself changed): ${SETUP} again`,
+        `warning: ${found.path} is out of date (the template, the project settings or the file itself changed): ${SETUP} again`,
       ];
 }
 

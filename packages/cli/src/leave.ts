@@ -3,7 +3,6 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiClient } from "@afk/shared";
 import { formatDisplayId, SETUP_BRANCH } from "@afk/shared";
-import { TRACKER_DOC_PATH } from "./init.ts";
 import {
   applyOldLayout,
   type LayoutRemoval,
@@ -18,7 +17,7 @@ import {
   setupsDir,
   setupWorktrees,
 } from "./setup.ts";
-import { trackerDocTarget } from "./tracker-doc.ts";
+import { readTrackerTarget } from "./tracker-doc.ts";
 
 export interface LeaveReport {
   remove: string[];
@@ -232,13 +231,10 @@ export async function runLeave(input: {
     encoding: "utf8",
   });
   const originUrl = origin.status === 0 ? origin.stdout.trim() : undefined;
-  let project: number | undefined;
-  try {
-    const doc = readFileSync(join(repo, TRACKER_DOC_PATH), "utf8");
-    project = trackerDocTarget(doc)?.project;
-  } catch {
-    project = undefined;
-  }
+  const named = await readTrackerTarget(async (path) =>
+    readFileSync(join(repo, path), "utf8"),
+  );
+  let project: number | undefined = named?.project;
   const registered = await projectsForRepo(input.api, originUrl);
   if (project === undefined && registered.length === 1) project = registered[0];
   const projects =

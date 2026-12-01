@@ -48,7 +48,7 @@ describe("a repo not set up for the platform", () => {
     expect(created.code).toBe(0);
     expect(created.stdout).toBe("S-1\n参考仓库：无\n");
     expect(created.stderr).toContain(
-      "this repo is not set up for the platform (no docs/agents/issue-tracker.md): run the afk-setup skill",
+      "this repo is not set up for the platform (no .afk/issue-tracker.md): run the afk-setup skill",
     );
   });
 
@@ -58,15 +58,13 @@ describe("a repo not set up for the platform", () => {
       "https://github.com/acme/backend.git",
     );
     await ws.plat(backend.dir, ["init", "--yes"]);
-    const doc = join(backend.dir, "docs/agents/issue-tracker.md");
+    const doc = join(backend.dir, ".afk/issue-tracker.md");
     writeFileSync(doc, `${readFileSync(doc, "utf8")}\nedited\n`);
 
     const created = await createSpec(backend.dir);
 
     expect(created.code).toBe(0);
-    expect(created.stderr).toContain(
-      "docs/agents/issue-tracker.md is out of date",
-    );
+    expect(created.stderr).toContain(".afk/issue-tracker.md is out of date");
     expect(created.stderr).toContain("run the afk-setup skill again");
   });
 

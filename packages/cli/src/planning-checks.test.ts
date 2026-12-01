@@ -55,7 +55,7 @@ describe("trackerDocWarnings", () => {
 
   it("warns that the repo is not set up when the document does not exist", async () => {
     const warnings = await trackerDocWarnings(files({}), load, 3);
-    expect(warnings[0]).toContain("docs/agents/issue-tracker.md");
+    expect(warnings[0]).toContain(".afk/issue-tracker.md");
     expect(warnings[0]).toContain("run the afk-setup skill");
   });
 
@@ -65,7 +65,8 @@ describe("trackerDocWarnings", () => {
       load,
       3,
     );
-    expect(warnings[0]).toContain("run the afk-setup skill to replace it");
+    expect(warnings[0]).toContain(".afk/issue-tracker.md");
+    expect(warnings[0]).toContain("run the afk-setup skill");
   });
 
   it("warns that it could not compare when the project cannot be read", async () => {
