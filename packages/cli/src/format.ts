@@ -184,7 +184,11 @@ const contextLines = (
     : []),
 ];
 
-const shortSha = (sha: string) => sha.slice(0, 8);
+const shortSha = (sha: string) => {
+  const plus = sha.indexOf("+");
+  if (plus < 0) return sha.slice(0, 8);
+  return `${sha.slice(0, 8)}${sha.slice(plus)}`;
+};
 
 const shaList = (label: string, shas: Record<string, string> | null) =>
   shas

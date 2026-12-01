@@ -19,7 +19,6 @@ import {
 } from "@afk/host";
 import {
   realDocker,
-  SANDBOX_SKILLS_DIR,
   SandcastleAgentRunner,
   type SandcastleConfig,
   SandcastleGateSandbox,
@@ -29,8 +28,8 @@ import {
   DEFAULT_DISK_WARN_GIB,
   diskGib,
   GIB,
+  prepareSandboxSkills,
   repoHost,
-  SKILLS_SHA,
 } from "@afk/shared";
 import { createWorkerApi, reportCleanup, reportCodeHosts } from "./api.ts";
 import { writeCheckResultBundle } from "./check-result-bundle.ts";
@@ -155,12 +154,13 @@ try {
 } catch (error) {
   fail(`could not bundle the result checker: ${reason(error)}`);
 }
+const sandboxSkills = prepareSandboxSkills(config.home);
 // Each run writes its raw logs to a folder of its own: two slots at once, or one run after another, never share one.
 const sandcastle = (cwd: string, runId?: string): SandcastleConfig => ({
   cwd,
   image: config.image,
   model: config.model,
-  skillsMount: SANDBOX_SKILLS_DIR,
+  skillsMount: sandboxSkills.dir,
   checkResultMount: checkResultFile,
   cursorApiKey: config.cursorApiKey,
   limits: config.sandboxLimits,
@@ -290,7 +290,7 @@ await runWorker({
         depsCacheDir: depsCacheDirOf(depsCacheRoot, slotDir),
       }),
     model: config.model,
-    skillsSha: SKILLS_SHA, // what SANDBOX_SKILLS_DIR was copied at
+    skillsSha: sandboxSkills.skillsSha,
     secrets: [config.cursorApiKey],
     salvageDir: join(config.home, "salvage"),
   },

@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SKILLS_SHA, type Stage } from "@afk/shared";
+import { prepareSandboxSkills, SKILLS_SHA, type Stage } from "@afk/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import {
@@ -44,7 +44,6 @@ import {
 import { renderContext } from "./context.ts";
 import { git, gitOut } from "./exec.ts";
 import { bundleFor } from "./fixtures.ts";
-import { SANDBOX_SKILLS_DIR } from "./sandcastle.ts";
 import { FakeAgentRunner, type FakeAgentStep } from "./testing/fakes.ts";
 import { makeRepo, type TestRepo } from "./testing/repo.ts";
 
@@ -1273,8 +1272,14 @@ describe("the prompts", () => {
     const overlay = readFileSync(OVERLAY_FILE, "utf8");
     expect(overlaySkillsSha(overlay)).toBe(SKILLS_SHA);
     expect(
-      readFileSync(join(SANDBOX_SKILLS_DIR, "VENDORED.md"), "utf8"),
+      readFileSync(
+        join(PROMPT_DIR, "../../../skills/upstream/VENDORED.md"),
+        "utf8",
+      ),
     ).toContain(SKILLS_SHA);
+    const home = mkdtempSync(join(tmpdir(), "afk-home-"));
+    dirs.push(home);
+    const { dir } = prepareSandboxSkills(home);
     // every skill a prompt points the agent at is in the folder the worker mounts
     const promptsDir = join(OVERLAY_FILE, "..");
     const named = new Set(
@@ -1288,9 +1293,7 @@ describe("the prompts", () => {
     );
     expect([...named].sort()).toEqual(["code-review", "implement", "tdd"]);
     for (const name of named)
-      expect(existsSync(join(SANDBOX_SKILLS_DIR, `${name}/SKILL.md`))).toBe(
-        true,
-      );
+      expect(existsSync(join(dir, `${name}/SKILL.md`))).toBe(true);
     // a different SHA is not read as the overlay's
     expect(overlaySkillsSha(overlay.replace(SKILLS_SHA, "0".repeat(40)))).toBe(
       "0".repeat(40),

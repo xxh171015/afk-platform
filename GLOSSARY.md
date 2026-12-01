@@ -118,7 +118,7 @@ _Avoid_: 契约快照、本地契约
 _Avoid_: tracker 配置、issue-tracker 模板
 
 **Skills SHA（skills SHA）**：
-平台固定使用的 [mattpocock/skills](https://github.com/mattpocock/skills) commit，即 `skills/upstream/` 钉住的那次提交；worker 只挂这个提交上的 `skills/engineering`，Run 记下这个 SHA。常量 `SKILLS_SHA`（`packages/shared/src/skills-sha.ts`）是它唯一的写法，别处只引用。
+平台固定使用的 [mattpocock/skills](https://github.com/mattpocock/skills) commit，即 `skills/upstream/` 钉住的那次提交。常量 `SKILLS_SHA`（`packages/shared/src/skills-sha.ts`）是它唯一的写法，别处只引用。worker 启动时把沙箱四个 skill 写到 `$AFK_HOME/skills/<内容哈希>/` 再挂载。Run 记下 `SKILLS_SHA`；这四个 skill 有 `local/` 适配时记 `<SKILLS_SHA>+<内容哈希前 8 位>`。
 
 **Adaptation（适配）**：
 平台对某个上游 skill 文件的改动，放在 `skills/local/`，每条写明原因，同步上游时三方合并。
