@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
-import { skillFile } from "@afk/shared/skills-lib";
 import { SKILLS_SHA } from "@afk/shared/skills-sha";
 import { readTicketFiles } from "@afk/shared/ticket-files";
 import { describe, expect, it } from "vitest";
@@ -44,19 +43,6 @@ describe("renderTrackerDoc", () => {
     expect(first).toContain(`mattpocock/skills@${SKILLS_SHA}`);
   });
 
-  it("opens with the routing table, then the platform part, then the code host part", () => {
-    const doc = renderTrackerDoc(single, "backend");
-    const routing = doc.indexOf("| A skill says");
-    const platform = doc.indexOf("## On the platform (`plat`)");
-    const host = doc.indexOf("## On GitHub");
-    expect(routing).toBeGreaterThan(0);
-    expect(platform).toBeGreaterThan(routing);
-    expect(host).toBeGreaterThan(platform);
-    expect(doc).toMatch(
-      /wayfinder: the map and its tickets\s*\| GitHub\s*\| `gh`/,
-    );
-  });
-
   it("fills in the project and the repo", () => {
     const doc = renderTrackerDoc(single, "backend");
     expect(doc).toContain("plat spec create --project 3");
@@ -64,50 +50,6 @@ describe("renderTrackerDoc", () => {
     expect(doc).not.toContain("{{");
     // a placeholder a formatter split apart is not filled either
     expect(doc).not.toMatch(/\{ \{/);
-  });
-
-  it("puts the GitHub seed template in, byte for byte, for a GitHub repo", () => {
-    const seed = skillFile("setup-matt-pocock-skills/issue-tracker-github.md");
-    expect(renderTrackerDoc(single, "backend")).toContain(seed);
-  });
-
-  it("takes the host from what the repo is registered as, not from its address", () => {
-    const doc = renderTrackerDoc(
-      {
-        id: 5,
-        name: "shop",
-        repos: [
-          repo("backend", "https://gitlab.com/acme/backend", null, "github"),
-        ],
-      },
-      "backend",
-    );
-    expect(doc).toContain("## On GitHub");
-    expect(doc).not.toContain("## On GitLab");
-  });
-
-  it("puts the GitLab seed template in, and routes to glab, for a GitLab repo", () => {
-    const seed = skillFile("setup-matt-pocock-skills/issue-tracker-gitlab.md");
-    const doc = renderTrackerDoc(
-      {
-        id: 5,
-        name: "shop",
-        repos: [
-          repo(
-            "backend",
-            "https://git.example.org/acme/backend.git",
-            null,
-            "gitlab",
-          ),
-        ],
-      },
-      "backend",
-    );
-    expect(doc).toContain(seed);
-    expect(doc).toMatch(
-      /wayfinder: the map and its tickets\s*\| GitLab\s*\| `glab`/,
-    );
-    expect(doc).not.toContain("issue-tracker-github");
   });
 
   it("does not put GitHub-only steps in a GitLab project's tracker doc", () => {
@@ -126,13 +68,11 @@ describe("renderTrackerDoc", () => {
       },
       "backend",
     );
-    const platform = doc.slice(0, doc.indexOf("## On GitLab"));
-    expect(platform).not.toContain(".github/");
-    expect(platform).not.toMatch(/`gh`/);
-    expect(platform).not.toMatch(/pull request/i);
-    expect(platform).toMatch(
-      /merge requests treated as requests\s*\|\s*GitLab\s*\|\s*`glab`/,
-    );
+    expect(doc).not.toContain(".github/");
+    expect(doc).not.toMatch(/`gh`/);
+    expect(doc).not.toMatch(/pull request/i);
+    expect(doc).not.toContain("## On GitLab");
+    expect(doc).toContain("merge request");
   });
 
   it("states the four publishing steps and that confirm is not modify parent", () => {
@@ -224,12 +164,6 @@ describe("renderTrackerDoc", () => {
     expect(one).not.toContain("| A skill says");
     expect(one).not.toContain("wayfinder: the map");
     expect(one).not.toContain("## On GitHub");
-    expect(one).not.toContain(
-      skillFile("setup-matt-pocock-skills/issue-tracker-github.md").slice(
-        0,
-        40,
-      ),
-    );
     expect(one).not.toContain("Several repos");
     expect(one).not.toContain("Integration tickets");
 

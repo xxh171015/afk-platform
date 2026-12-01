@@ -19,11 +19,5 @@ describe("the historical version table", () => {
         skillFile("setup-matt-pocock-skills/domain.md"),
       ),
     ).toBe(true);
-    expect(
-      isHistoricalSeed(
-        OLD_SEED_PATHS[1],
-        skillFile("setup-matt-pocock-skills/triage-labels.md"),
-      ),
-    ).toBe(true);
   });
 });

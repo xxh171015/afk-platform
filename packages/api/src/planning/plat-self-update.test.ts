@@ -167,21 +167,17 @@ describe("an older plat", () => {
 describe("the plat that just replaced an older one", () => {
   it("brings the skills and the planning files up before the command, and says in a few lines what changed", async () => {
     const file = platFileWith(bundle);
-    const tracker = join(backend.dir, "docs/agents/issue-tracker.md");
     const afkTracker = join(backend.dir, ".afk/issue-tracker.md");
-    const rules = join(backend.dir, "CLAUDE.local.md");
+    const planning = join(backend.dir, ".afk/planning.md");
     const current = {
-      tracker: readFileSync(tracker, "utf8"),
       afk: readFileSync(afkTracker, "utf8"),
+      planning: readFileSync(planning, "utf8"),
     };
-    // an older one names its project and repo on its first line, as every tracker doc plat writes does
-    const versionLine = current.tracker.split("\n")[0];
-    writeFileSync(tracker, `${versionLine}\nan older tracker doc\n`);
     writeFileSync(
       afkTracker,
       `${current.afk.split("\n")[0]}\nan older afk tracker\n`,
     );
-    writeFileSync(rules, "## Planning on this machine\n\n- older rules\n");
+    writeFileSync(planning, "## Planning on this machine\n\n- older rules\n");
     mkdirSync(join(backend.dir, ".agents/skills/afk-setup"), {
       recursive: true,
     });
@@ -198,12 +194,11 @@ describe("the plat that just replaced an older one", () => {
     expect(result.stderr).toContain(
       `plat: updated itself to the platform's (0.2.0 -> ${PLATFORM_VERSION})`,
     );
-    expect(readFileSync(tracker, "utf8")).toBe(current.tracker);
     expect(readFileSync(afkTracker, "utf8")).toBe(current.afk);
-    expect(readFileSync(rules, "utf8")).toContain("run `plat sync`");
+    expect(readFileSync(planning, "utf8")).toBe(current.planning);
     expect(result.stderr).toContain(".afk/issue-tracker.md updated");
-    expect(result.stderr).toContain("docs/agents/issue-tracker.md updated");
-    expect(result.stderr).toContain("CLAUDE.local.md updated");
+    expect(result.stderr).toContain(".afk/planning.md updated");
+    expect(result.stderr).not.toContain("CLAUDE.local.md");
     // the skills in this repo are written again from the new plat
     expect(
       readFileSync(
@@ -221,6 +216,9 @@ describe("the plat that just replaced an older one", () => {
     await ws.plat(backend.dir, ["sync"], undefined, {
       env: { HOME: home },
       platPath: "",
+    });
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), {
+      recursive: true,
     });
     writeFileSync(
       join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
@@ -257,6 +255,9 @@ describe("the plat that just replaced an older one", () => {
       join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md"),
       "new layout\n",
     );
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), {
+      recursive: true,
+    });
     writeFileSync(
       join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
       "native to-spec\n",
@@ -284,7 +285,7 @@ describe("the plat that just replaced an older one", () => {
 
 describe("plat sync", () => {
   it("rewrites planning files that are not the platform's and leaves skills that are alone", async () => {
-    const rules = join(backend.dir, "CLAUDE.local.md");
+    const planning = join(backend.dir, ".afk/planning.md");
     const sync = () =>
       ws.plat(backend.dir, ["sync"], undefined, {
         env: { HOME: home },
@@ -292,7 +293,7 @@ describe("plat sync", () => {
       });
     // the platform's skills are here already
     await sync();
-    writeFileSync(rules, "## Planning on this machine\n\n- older rules\n");
+    writeFileSync(planning, "## Planning on this machine\n\n- older rules\n");
 
     const synced = await sync();
 
@@ -300,8 +301,8 @@ describe("plat sync", () => {
     expect(synced.stdout).toContain(
       "skills: the platform's, up to date in this repo",
     );
-    expect(synced.stdout).toContain("planning files: CLAUDE.local.md updated");
-    expect(readFileSync(rules, "utf8")).toContain("run `plat sync`");
+    expect(synced.stdout).toContain("planning files: .afk/planning.md updated");
+    expect(readFileSync(planning, "utf8")).toContain("run `plat sync`");
 
     const again = await ws.plat(backend.dir, ["sync"], undefined, {
       env: { HOME: home },

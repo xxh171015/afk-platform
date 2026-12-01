@@ -61,6 +61,7 @@ import {
   withKnownHostKind,
 } from "./init.ts";
 import { runLeave } from "./leave.ts";
+import { oldLayoutHint } from "./old-layout.ts";
 import {
   dropBackup,
   dropFinishedSpecs,
@@ -70,6 +71,7 @@ import {
 } from "./planning-backup.ts";
 import {
   integrationWarnings,
+  oldLayoutWarnings,
   skillsWarnings,
   trackerDocWarnings,
   unreadyRepos,
@@ -429,11 +431,16 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         onlyWhereInstalled,
       }),
     );
+    const withOldLayoutHint = (rows: string[]) => {
+      const hint = repo ? oldLayoutHint(repo) : undefined;
+      if (hint) rows.push(hint);
+      return rows;
+    };
     if (onlyWhereInstalled && repo && !afkSetupInstalled(repo)) {
       lines.push(
         "planning files: none here (this is not a planning repo set up with afk-setup)",
       );
-      return lines;
+      return withOldLayoutHint(lines);
     }
 
     // absolute paths: the repo's top, wherever plat runs
@@ -446,7 +453,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       lines.push(
         "planning files: none here (this is not a planning repo set up with afk-setup)",
       );
-      return lines;
+      return withOldLayoutHint(lines);
     }
     const project = await client.GET("/projects/{projectId}", {
       params: { path: { projectId: target.project } },
@@ -455,7 +462,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       lines.push(
         `planning files: could not load project ${target.project}, so they were left as they are`,
       );
-      return lines;
+      return withOldLayoutHint(lines);
     }
     const written = writePlanningFiles(
       repo,
@@ -480,7 +487,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       lines.push(
         `planning files: git tracks ${written.tracked.join(", ")} here, so the change shows in git status: commit it`,
       );
-    return lines;
+    return withOldLayoutHint(lines);
   };
 
   // The planning docs kept for specs that are merged or cancelled by now go, whatever the command.
@@ -885,6 +892,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           project,
         )),
         ...(await skillsWarnings(io.readFile, ".")),
+        ...oldLayoutWarnings(io.cwd ?? process.cwd()),
       ];
       for (const warning of warnings) io.stderr(`${warning}\n`);
     } catch {
@@ -1109,6 +1117,8 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
             repo,
           }),
         );
+      const hint = repo ? oldLayoutHint(repo) : undefined;
+      if (hint) lines.push(hint);
       print({ lines }, lines.join("\n"));
     });
 
@@ -1229,7 +1239,6 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           afkHome(io.env),
           await trackerDocProjectOf(found),
           plan.repos[0]?.name as string,
-          { writeLegacyTracker: true },
         );
         if (!change) {
           const access = await accessLines(
@@ -1318,7 +1327,6 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         afkHome(io.env),
         await trackerDocProjectOf(after.data),
         plan.repos[0]?.name as string,
-        { writeLegacyTracker: true },
       );
       const lines = [
         `project ${projectId} ${after.data.name}${plan.project.kind === "new" ? " (new)" : ""}`,
@@ -1342,6 +1350,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         projectId,
         plan.repos.map((r) => r.name),
       );
+      const hint = oldLayoutHint(planning.dir);
       return done(
         {
           project: projectId,
@@ -1350,7 +1359,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           agentDocs: docStates,
           access,
         },
-        [...lines, ...access].join("\n"),
+        [...lines, ...access, ...(hint ? [hint] : [])].join("\n"),
         projectId,
       );
     } catch (e) {

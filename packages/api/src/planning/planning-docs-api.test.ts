@@ -132,6 +132,7 @@ Issues and specs for this repo live as GitHub issues.
 `;
 
 function writeGitHubTracker(dir: string) {
+  mkdirSync(join(dir, "docs/agents"), { recursive: true });
   writeFileSync(join(dir, "docs/agents/issue-tracker.md"), GITHUB_TRACKER);
 }
 
@@ -263,20 +264,23 @@ describe("a repo with a committed GitHub tracker and only .afk/ identifying the 
 });
 
 describe("local changes plat spec confirm lists", () => {
-  it("lists uncommitted, untracked, unpushed and deleted files, and omits ignored and machine-only planning files including a committed tracker doc", async () => {
+  it("lists uncommitted, untracked, unpushed and deleted files, including docs/agents and CLAUDE.local.md, and omits ignored files, .afk/, and a plat-version-line old tracker", async () => {
     const { backend } = await draftSpec();
     writeFileSync(join(backend.dir, ".gitignore"), "ignored.txt\n");
     gitOrThrow(backend.dir, ["add", ".gitignore"]);
     gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "ignore"]);
     gitOrThrow(backend.dir, ["push", "--quiet", "origin", "main"]);
     mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
-    writeGitHubTracker(backend.dir);
+    writeFileSync(
+      join(backend.dir, "docs/agents/issue-tracker.md"),
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo backend -->\nold tracker\n",
+    );
     gitOrThrow(backend.dir, ["add", "-f", "docs/agents/issue-tracker.md"]);
     gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "tracker"]);
     gitOrThrow(backend.dir, ["push", "--quiet", "origin", "main"]);
     writeFileSync(
       join(backend.dir, "docs/agents/issue-tracker.md"),
-      `${GITHUB_TRACKER}\nextra\n`,
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo backend -->\nold tracker\nextra\n",
     );
     writeFileSync(join(backend.dir, "docs/agents/local-note.md"), "note\n");
     writeFileSync(join(backend.dir, "CLAUDE.local.md"), "local\n");
@@ -303,11 +307,11 @@ describe("local changes plat spec confirm lists", () => {
     expect(listed).toContain("docs/specs/x.md");
     expect(listed).toContain("docs/adr/0002-local.md");
     expect(listed).toContain("README.md");
+    expect(listed).toContain("docs/agents/local-note.md");
+    expect(listed).toContain("CLAUDE.local.md");
     expect(listed).not.toContain("ignored.txt");
     expect(listed).not.toContain("issue-tracker");
-    expect(listed).not.toContain("local-note.md");
-    expect(listed).not.toContain("CLAUDE.local.md");
-    expect(listed).not.toContain("afk-platform.mdc");
+    expect(listed).not.toContain(".afk");
     expect(listed).toContain("把清单给人看，问哪些是这次规划改的，不要自己猜");
     expect((await get("/specs/1")).spec.state).toBe("draft");
     expect((await get("/specs/1")).spec.planning.state).toBeNull();

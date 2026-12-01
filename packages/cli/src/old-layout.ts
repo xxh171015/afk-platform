@@ -10,6 +10,7 @@ import {
   readlinkSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -154,6 +155,52 @@ export function isHistoricalSeed(path: string, text: string): boolean {
 export function isOldSkillName(name: string): name is OldSkillName {
   return (OLD_SKILL_NAMES as readonly string[]).includes(name);
 }
+
+function isOldLayoutPath(path: string): boolean {
+  if (
+    path === OLD_TRACKER_DOC_PATH ||
+    path === CLAUDE_RULES_PATH ||
+    path === CURSOR_RULES_PATH ||
+    path === "CLAUDE.md" ||
+    path === "AGENTS.md"
+  )
+    return true;
+  if ((OLD_SEED_PATHS as readonly string[]).includes(path)) return true;
+  return OLD_SKILL_NAMES.some(
+    (name) =>
+      path === `${FILES_DIR}/${name}` ||
+      path.startsWith(`${FILES_DIR}/${name}/`) ||
+      path === `.claude/skills/${name}` ||
+      path === `.cursor/skills/${name}`,
+  );
+}
+
+export interface OldLayoutRemainder {
+  removable: string[];
+  restore: LayoutRestore[];
+}
+
+/** Platform-written old-layout files leave would clear or ask a person to restore. Native skills do not count. */
+export function oldLayoutRemainder(repo: string): OldLayoutRemainder {
+  const plan = planOldLayout(repo);
+  return {
+    removable: plan.remove.filter(isOldLayoutPath),
+    restore: plan.restore.filter((item) => isOldLayoutPath(item.path)),
+  };
+}
+
+export const OLD_LAYOUT_HINT =
+  "这个仓库还是旧布局；规划告一段落后，请人运行 plat leave，再 plat sync、plat setup。agent 不要自己跑。";
+
+export function oldLayoutHint(repo: string): string | undefined {
+  const remainder = oldLayoutRemainder(repo);
+  if (remainder.removable.length === 0 && remainder.restore.length === 0)
+    return undefined;
+  return OLD_LAYOUT_HINT;
+}
+
+export const OLD_COMMAND_RENAME =
+  "命令改名了：/grill-with-docs → /afk-grill-with-docs，/to-spec → /afk-to-spec，/to-tickets → /afk-to-tickets。已经开着的会话不要继续用旧命令。";
 
 export function isAfkSkillName(name: string): boolean {
   return name === "afk-setup" || name.startsWith("afk-");
@@ -437,7 +484,7 @@ export function planOldLayout(repo: string): LayoutRemoval {
   const exclude = excludePath.startsWith("/")
     ? excludePath
     : join(repo, excludePath);
-  if (existsSync(exclude)) {
+  if (existsSync(exclude) && statSync(exclude).isFile()) {
     const text = readFileSync(exclude, "utf8");
     const body = text.endsWith("\n")
       ? text.slice(0, -1).split("\n")
