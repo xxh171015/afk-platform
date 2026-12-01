@@ -62,6 +62,7 @@ import {
   TRACKER_DOC_PATH,
   withKnownHostKind,
 } from "./init.ts";
+import { runLeave } from "./leave.ts";
 import {
   dropBackup,
   dropFinishedSpecs,
@@ -111,7 +112,7 @@ import {
   setupWorktrees,
   stateLine,
 } from "./setup.ts";
-import { installSkills } from "./skills-install.ts";
+import { afkSetupInstalled, installSkills } from "./skills-install.ts";
 import {
   formatSpecRefs,
   lsRemoteSha,
@@ -393,7 +394,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         .catch(() => undefined);
       if (latest && latest !== plat) throw new PlatOutdated();
     }
-    if (updatedFrom && top !== "sync") {
+    if (updatedFrom && top !== "sync" && top !== "leave") {
       const lines = await syncMachine(true);
       io.stderr(
         `${[`plat: updated itself to the platform's (${updatedFrom} -> ${PLATFORM_VERSION})`, ...lines].join("\n")}\n`,
@@ -419,7 +420,20 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
 
     // An explicit `plat sync` puts the skills in this repo; after plat replaced itself, whatever the command, only the
     // skills already here are brought up.
-    lines.push(...installSkills({ home, repo, onlyWhereInstalled }));
+    lines.push(
+      ...installSkills({
+        home,
+        afkHome: afkHome(io.env),
+        repo,
+        onlyWhereInstalled,
+      }),
+    );
+    if (onlyWhereInstalled && repo && !afkSetupInstalled(repo)) {
+      lines.push(
+        "planning files: none here (this is not a planning repo set up with afk-setup)",
+      );
+      return lines;
+    }
 
     // absolute paths: the repo's top, wherever plat runs
     const readAbsolute = async (path: string) => readFileSync(path, "utf8");
@@ -1029,6 +1043,23 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
     });
 
   program
+    .command("leave")
+    .description(
+      "remove this machine's copy of the platform files from this repo (skills, tracker doc, seeds, local rules, exclude lines, setup worktrees without their own work); asks first",
+    )
+    .option("-y, --yes", "do not ask before removing")
+    .action(async (options: { yes?: boolean }) => {
+      await runLeave({
+        io,
+        cwd: io.cwd ?? process.cwd(),
+        afkHome: afkHome(io.env),
+        yes: Boolean(options.yes),
+        print,
+        api: api(),
+      });
+    });
+
+  program
     .command("update")
     .description(
       "replace this plat with the platform's, and write the platform's afk-setup and planning skills into this repo (on this machine only)",
@@ -1056,8 +1087,18 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         }
       }
 
+      const top = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+        cwd: io.cwd ?? process.cwd(),
+        encoding: "utf8",
+      });
+      const repo = top.status === 0 ? top.stdout.trim() : undefined;
+      const installed = repo !== undefined && afkSetupInstalled(repo);
       // The skills: the new plat carries the platform's, so it is the one that writes them (`plat sync`).
       if (self && lines[0]?.startsWith("plat: replaced")) {
+        if (!installed) {
+          print({ lines }, lines.join("\n"));
+          return;
+        }
         // the new plat says it updated itself, and what it wrote
         const code = (io.rerun ?? rerunPlat)(self, ["sync"], {
           [UPDATED_FROM]: PLATFORM_VERSION,
@@ -1065,16 +1106,14 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         if (code !== 0) throw new Failure("plat sync failed after the update");
         return;
       }
-      const top = spawnSync("git", ["rev-parse", "--show-toplevel"], {
-        cwd: io.cwd ?? process.cwd(),
-        encoding: "utf8",
-      });
-      lines.push(
-        ...installSkills({
-          home: io.env.HOME ?? homedir(),
-          repo: top.status === 0 ? top.stdout.trim() : undefined,
-        }),
-      );
+      if (installed)
+        lines.push(
+          ...installSkills({
+            home: io.env.HOME ?? homedir(),
+            afkHome: afkHome(io.env),
+            repo,
+          }),
+        );
       print({ lines }, lines.join("\n"));
     });
 

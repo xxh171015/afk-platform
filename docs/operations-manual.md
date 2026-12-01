@@ -157,6 +157,20 @@ scripts/canary.sh --project <id>
 
 票 `blocked` 或需求 `paused` 时打印原因码，取消需求，以非零退出。取消后按需求的清理作业状态等待（默认最多 10 分钟，`CANARY_CLEANUP_SECONDS`），完成后再用 `git ls-remote` 确认没有这个需求自己的需求分支和票分支，也没有开着的 PR；别的需求的 `spec/*`、`agent/*` 分支不算残留。超过上限仍有残留就打印 `leftover:` 并以非零退出。
 
+### 1.6 退出
+
+不想在这台机器上继续规划这个仓库时，在规划仓库里跑：
+
+```sh
+plat leave
+```
+
+它先列出要删的本机文件（skill、tracker 文档、种子、本机规则、exclude 行、没有自己改动的接入 worktree），终端里问一次。`--yes` 不问。删掉的文件移到 `~/.afk/removed/<规划仓库>/<时间>/`（`$AFK_HOME` 不是默认值时在那下面）。没有终端又没有 `--yes` 时只列清单，什么都不改。
+
+不碰 plat 自己、平台地址、平台上的项目登记、仓库里已提交的 `AGENTS.md` 和 `.sandcastle/gates.yaml`。origin 上的 `afk/setup` 只报告删除命令，不替你删。平台连不上也能清本机，没结束的需求一项写「查不到」。
+
+再接入：`plat sync`，然后 `/afk-setup`（或 `plat setup`）。
+
 ## 2. 场景 A：只有后端
 
 ### 第 1 步 grill（想清楚）
