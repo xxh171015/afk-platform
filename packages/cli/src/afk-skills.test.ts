@@ -185,7 +185,15 @@ describe("agent-facing setup phrases", () => {
     try {
       out = execFileSync(
         "git",
-        ["grep", "-n", "run the afk-setup skill", "--", "packages", "skills"],
+        [
+          "grep",
+          "-n",
+          "run the afk-setup skill",
+          "--",
+          "packages",
+          "skills",
+          ":!*.test.ts",
+        ],
         { cwd: repoRoot, encoding: "utf8" },
       );
     } catch (error) {

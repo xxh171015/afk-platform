@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { skillFile } from "./skills-lib.ts";
 import { readTicketFiles, type TicketFile } from "./ticket-files.ts";
 
 const front = (extra = "") =>
@@ -20,6 +21,21 @@ const bodyOf = (text: string) => {
 };
 
 describe("a ticket file", () => {
+  it("keeps the to-tickets issue template Parent heading as Parent so import can find it", () => {
+    const skill = skillFile("to-tickets/SKILL.md");
+    const issue =
+      /<issue-template>([\s\S]*?)<\/issue-template>/.exec(skill)?.[1] ?? "";
+    const names = [...issue.matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
+    expect(names.filter((n) => /^parent/i.test(n))).toEqual(["Parent"]);
+    const parentBody = /## Parent\n+([\s\S]*?)(?=\n## |\s*$)/.exec(issue)?.[1];
+    expect(parentBody?.trim()).toBe("S-<n>");
+    const result = readTicketFiles(
+      [file("a.md", front() + template("- [ ] a\n"))],
+      7,
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("keeps the body as written, whatever markdown it holds", () => {
     const body = [
       "## Parent",

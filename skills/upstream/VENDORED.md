@@ -1,6 +1,6 @@
 # Copied from mattpocock/skills
 
-grill-with-docs, grilling, domain-modeling, to-spec, to-tickets, implement, tdd, code-review, codebase-design, prototype, research, diagnosing-bugs, wizard, and the setup-matt-pocock-skills seed templates: copied unchanged from https://github.com/mattpocock/skills at 4ae2317ddb22b046e26455e4f9c9b3aaaf62212d, under its MIT license. Platform adaptations live in skills/local/; do not edit upstream/.
+grill-with-docs, grilling, domain-modeling, to-spec, to-tickets, implement, tdd, code-review, codebase-design, prototype, research, diagnosing-bugs, wizard, setup-matt-pocock-skills: copied unchanged from https://github.com/mattpocock/skills at fe3b143d813e0d9f0b22531e4e4c5f239745d643, under its MIT license. Platform adaptations live in skills/local/; do not edit upstream/.
 
 ## Files (sha256)
 
@@ -17,9 +17,9 @@ c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a  codebase-desig
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  diagnosing-bugs/LICENSE
 35103539fc36873eea36074769ad454f9379d6fc8b2dc0e26ce987fd3bfe5503  diagnosing-bugs/scripts/hitl-loop.template.sh
 849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d  diagnosing-bugs/SKILL.md
-944c92aa790e8fbdc9199640b170979abb8a34ba8d0fe18c2a01a63bce140ca0  domain-modeling/ADR-FORMAT.md
+76f8be226ec34c6dbc298f6cdecade75f012b30001ff13cf0ca3a620761656b4  domain-modeling/ADR-FORMAT.md
 f6bf2aa996c6e6f53fdd0708e18a0d16a56aed8322cca59fedbe3c0d2c75f06b  domain-modeling/agents/openai.yaml
-21dcc40cdec8e151a829b98ab1517c1867bc444e3665134a98c6983411996801  domain-modeling/GLOSSARY-FORMAT.md
+479bb4d9cae0ef5cca8fa23ffb5ed5b1b93b41490878315551ceb0c727146cb6  domain-modeling/GLOSSARY-FORMAT.md
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  domain-modeling/LICENSE
 7b925d7b1e341a2eeae33ad68a8a8c0ab889a38ddd22a7598e4c240e5a7556a3  domain-modeling/SKILL.md
 94cd0ab161fb468a836349f5ed482ba58ce8e709a05c57ce533d739dbd35cca9  grill-with-docs/agents/openai.yaml
@@ -30,7 +30,7 @@ f6bf2aa996c6e6f53fdd0708e18a0d16a56aed8322cca59fedbe3c0d2c75f06b  domain-modelin
 a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2  grilling/SKILL.md
 8970a8596ade0c28ab427f41a4ea242d6bdf6186c59ebf55e1238dbecaab79dc  implement/agents/openai.yaml
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  implement/LICENSE
-483bdc4ccf4ac31d86ac7beeaa0d0db80313e71e120bb8c59b3196ae5decd53d  implement/SKILL.md
+298fe87b7802b256604ee76339aa16bc4f3714acf7b0508d8f9de85eabfe5779  implement/SKILL.md
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  LICENSE
 5af65e43ab41a350436697b81e27b7f848d36782043b73c322bb2c9fa9cc55dc  prototype/agents/openai.yaml
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  prototype/LICENSE
@@ -40,7 +40,14 @@ f61c7d249e786a79ef289018901c348271e1798dd0b0bc5607b5c6f4d4a01ab9  prototype/LOGI
 9b4c470d63221c1f68f22df70b83e2f12401b317babe0d1b7b5f24a974474d0d  research/agents/openai.yaml
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  research/LICENSE
 1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33  research/SKILL.md
+9527de0110541c45712319025155aeab8dc7d77c6ed6e5e83271bab1851ab939  setup-matt-pocock-skills/agents/openai.yaml
 593a7042218689f1d24df89df14eaf0a20e19e0d0a7d479a01947ac78f0784b9  setup-matt-pocock-skills/domain.md
+e1e8bb49fbc9db7b4d469e5b92bc8cdac9fff16829cbbd5c2f6b59b97792de54  setup-matt-pocock-skills/issue-tracker-github.md
+947602d33a80f98f939fb990995b8f95a3459b114b919c4221d08bd75d7cffe0  setup-matt-pocock-skills/issue-tracker-gitlab.md
+7dcda20a2eb4bdc89b95d1143423c0691309921cadae3132e6424f371030506e  setup-matt-pocock-skills/issue-tracker-local.md
+0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  setup-matt-pocock-skills/LICENSE
+b01e05bfe8c323171275c6ceec78b12f1bd4c62dfd26c2cfe8be806d3883f1ed  setup-matt-pocock-skills/SKILL.md
+ae512af838c78b8750471c42cd2b20fa32319553e61d84c9a23d171b40ce14aa  setup-matt-pocock-skills/triage-labels.md
 ea6f01cf1b8c06a4b0f5b649d74b1b8ce8685e72af1b38d70d877693e092af0b  tdd/agents/openai.yaml
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  tdd/LICENSE
 3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef  tdd/mocking.md
@@ -51,7 +58,7 @@ ea6f01cf1b8c06a4b0f5b649d74b1b8ce8685e72af1b38d70d877693e092af0b  tdd/agents/ope
 43ad9cf318e5e7d3d1fa360253a37021796dc87a0c2e595ad262661a10f85088  to-spec/SKILL.md
 21bc6215fffcd7614e9f772bb1760e87cc5fc7dcc707e7d282bc9414267a6090  to-tickets/agents/openai.yaml
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  to-tickets/LICENSE
-56ec23c5b2782785d4e65bff9e315b6d3aeb4ef977c174a219e99489fada1995  to-tickets/SKILL.md
+d952e2e773ace0bf72e06356d37e375f06e7e89c6071668699b3f6dffb3543c1  to-tickets/SKILL.md
 98f44d682d58e262f160dc59a8befc365e0aa65820dd0261864af26aa8e59d83  wizard/agents/openai.yaml
 0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5  wizard/LICENSE
 bdf31d48211ea559878f95a4f344aeabf8d85897488ba564382bab0b000daac1  wizard/SKILL.md

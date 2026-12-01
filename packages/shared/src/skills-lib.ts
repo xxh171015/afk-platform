@@ -75,7 +75,9 @@ export const ADAPTED: Record<string, string> = {
   "to-spec/SKILL.md":
     "publish where .afk/issue-tracker.md says; read .afk/ first",
   "to-tickets/SKILL.md":
-    "publish where .afk/issue-tracker.md says; read .afk/ first",
+    "publish where .afk/issue-tracker.md says; read .afk/ first; keep ## Parent and only S-<n>",
+  "domain-modeling/ADR-FORMAT.md":
+    "keep old ADRs and Status; say which ADR supersedes; do not delete ADRs that fail the bar",
 };
 
 const filesNamed = (

@@ -69,11 +69,19 @@ export const UPSTREAM_QUOTES: UpstreamQuote[] = [
   },
   {
     file: "implement/SKILL.md",
-    quote:
-      'Once done, call the Skill tool with "code-review" to review the work.',
+    quote: "Once done, commit your work to the current branch.",
     rule: {
       path: implement,
-      text: '**跳过它最后"调用 code-review"的那一步**',
+      text: "**提交照做**",
+    },
+  },
+  {
+    file: "implement/SKILL.md",
+    quote:
+      'Then call the Skill tool with "code-review" to review the work. Commit any fixes on top.',
+    rule: {
+      path: implement,
+      text: "**跳过调用 code-review 和随后的修复提交**",
     },
   },
   {

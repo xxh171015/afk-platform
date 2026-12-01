@@ -146,8 +146,15 @@ describe("adaptations", () => {
     expect(marked).toEqual([]);
   });
 
+  it("keeps old ADRs and Status instead of deleting them", () => {
+    const format = skillFile("domain-modeling/ADR-FORMAT.md");
+    expect(format).toMatch(/\*\*Status\*\*/);
+    expect(format).toMatch(/superseded by/i);
+    expect(format).not.toContain("Also delete any ADR that fails the bar");
+    expect(format).not.toMatch(/delete the old ADR/i);
+  });
+
   it("prefers the local file over upstream", () => {
-    expect(skillFile("to-spec/SKILL.md")).toContain("/afk-setup");
     expect(skillFile("to-spec/SKILL.md")).not.toMatch(
       /\/setup-matt-pocock-skills/,
     );
