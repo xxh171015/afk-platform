@@ -58,6 +58,21 @@ describe("the afk-setup skill", () => {
     expect(skill.slice(report)).toMatch(/plat doctor/);
   });
 
+  it("does not tell the agent to write Running unattended, and still fills the rest of AGENTS.md from the code", () => {
+    const write = section(
+      readAfkSetupSkill(),
+      "## 2. Write what each worktree lacks",
+      "## 3.",
+    );
+    expect(write).not.toMatch(/Running unattended/);
+    expect(write).not.toMatch(/无人值守/);
+    expect(write).not.toContain("AGENTS.md#Running unattended");
+    expect(write).toMatch(/how to run the tests/);
+    expect(write).toMatch(/single test file/);
+    expect(write).toMatch(/CONTRIBUTING\.md/);
+    expect(write).toMatch(/CODING_STANDARDS\.md/);
+  });
+
   it("tells planning skills to run /afk-setup when there is no tracker, not /setup-matt-pocock-skills", () => {
     for (const name of ["to-spec", "to-tickets"]) {
       const text = skillFile(`${name}/SKILL.md`);

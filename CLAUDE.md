@@ -2,7 +2,7 @@
 
 ## 本机用哪份 skill
 
-用 `.claude/skills/` 里的 Matt 原版（软链到 `.agents/skills/`，按 `skills-lock.json` 装的）。内部库在 `skills/upstream/`（固定 SHA 的原文）、`skills/local/`（登记过的适配）、`skills/own/`（afk-setup）。沙箱里的 implement、tdd、code-review、codebase-design 由 worker 启动时从内部库写到 `$AFK_HOME/skills/<内容哈希>/` 再挂载：本机开发不读那份生成目录。
+内部库在 `skills/upstream/`（固定 SHA 的原文）、`skills/local/`（登记过的适配）、`skills/own/`（afk-setup、afk-plat）。沙箱里的 implement、tdd、code-review、codebase-design 由 worker 启动时从内部库写到 `$AFK_HOME/skills/<内容哈希>/` 再挂载：本机开发不读那份生成目录。规划用的 `/afk-*` 由 plat 写进规划仓库的 `.agents/skills/afk-*` 和 `.afk/`，不从这里的内部库目录当 skill 装。
 
 ## 本机平台栈（checkout / 重启 / 镜像）
 

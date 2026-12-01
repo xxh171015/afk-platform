@@ -1665,7 +1665,6 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           missing: missingIn(r.readiness),
           gates: r.readiness?.gates ?? null,
           agentsMd: r.readiness?.agentsMd ?? null,
-          runningUnattended: r.readiness?.runningUnattended ?? null,
           hosting: r.hosting?.line ?? null,
           hostingOk: r.hosting?.ok ?? null,
           leftover: r.leftover ?? null,

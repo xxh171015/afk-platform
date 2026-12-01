@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { SETUP_BRANCH } from "@afk/shared";
 
@@ -12,8 +12,6 @@ const GATES = ".sandcastle/gates.yaml";
 const AGENTS_MD = "AGENTS.md";
 // What the agent that implements tickets reads; a repo with a CLAUDE.md and no AGENTS.md keeps it.
 const AGENTS_FILES = [AGENTS_MD, "CLAUDE.md"];
-// The section the agent that implements tickets needs to know nobody answers during a run.
-const UNATTENDED = /^#+\s*(running unattended|无人值守)/im;
 
 export interface GitResult {
   ok: boolean;
@@ -86,7 +84,6 @@ export function setupConflicts(dir: string, defaultBranch: string): boolean {
 export interface Readiness {
   gates: boolean;
   agentsMd: "missing" | "present";
-  runningUnattended: boolean; // AGENTS.md has the section
 }
 
 export function readinessIn(worktree: string): Readiness {
@@ -96,9 +93,6 @@ export function readinessIn(worktree: string): Readiness {
   return {
     gates: existsSync(join(worktree, GATES)),
     agentsMd: agents ? "present" : "missing",
-    runningUnattended: agents
-      ? UNATTENDED.test(readFileSync(agents, "utf8"))
-      : false,
   };
 }
 
@@ -270,18 +264,14 @@ export function prepareRepo(repo: SetupRepo, setups: string): RepoSetupState {
 }
 
 /**
- * What a worktree lacks that plat can tell: the gate, AGENTS.md, or its "Running unattended" section. How to run the
- * tests, a single test file and the standards documents are for the agent to check in AGENTS.md.
+ * What a worktree lacks that plat can tell: the gate or AGENTS.md. How to run the tests, a single test file and the
+ * standards documents are for the agent to check in AGENTS.md. Running unattended lives in the overlay, not here.
  */
 export function missingIn(readiness: Readiness | null): string[] {
   if (!readiness) return [];
   return [
     ...(readiness.gates ? [] : [GATES]),
-    ...(readiness.agentsMd === "missing"
-      ? [AGENTS_MD]
-      : readiness.runningUnattended
-        ? []
-        : [`${AGENTS_MD}#Running unattended`]),
+    ...(readiness.agentsMd === "missing" ? [AGENTS_MD] : []),
   ];
 }
 
