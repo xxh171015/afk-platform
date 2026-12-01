@@ -1334,6 +1334,25 @@ describe("the prompts", () => {
     );
     expect(implement).toContain("/home/agent/.cursor/skills/tdd/SKILL.md");
     expect(implement).toMatch(/跳过.*code-review/);
+    expect(implement).toContain("**提交照做**");
+  });
+
+  it("keeps ticket-pipeline and finalize from extra-running implement's in-skill review, and still tells them to commit", () => {
+    for (const stage of [
+      "review-fix",
+      "gate-fix",
+      "merge-fix",
+      "final-fix",
+      "final-tidy",
+      "rework",
+    ] as const) {
+      expect(whole(stage)).not.toContain(
+        "/home/agent/.cursor/skills/implement/SKILL.md",
+      );
+      expect(whole(stage)).toMatch(/提交/);
+    }
+    expect(whole("rework")).toContain("不要重跑审查");
+    expect(readFileSync(PROMPTS.mergeFix, "utf8")).toContain("不读 skill");
   });
 
   it("makes the three tdd fixes read tdd, and leaves merge-fix, integration implement and diagnosis to the overlay", () => {

@@ -73,6 +73,7 @@ const HISTORICAL_SKILLS: Record<OldSkillName, readonly string[]> = {
   ],
   "domain-modeling": [
     "45bcb33893d56d32d760599a706a731e9281e595092740179755608127efdef6",
+    "304899cd033139453bac3fea354d4d0ea0996c265848fb4a0adf93abf9966de2",
   ],
   "to-spec": [
     "145c5be109e8c39fbfc4b2cfdb1a35664ab77840a7f7651e2204f6fd83640ab7",
@@ -82,6 +83,7 @@ const HISTORICAL_SKILLS: Record<OldSkillName, readonly string[]> = {
   ],
   "to-tickets": [
     "0432d578a8dd6a2b4d8097c2119ab726ef8d28172dc3adde021cfc2087bac529",
+    "3e746a78407f7a7c276c94fdf502d81c3d430a40638de0d094abb51c50d6c694",
     "5de58b330b0de63aa7becbbaf963db0341ca87635ddb7fabe540d871d4a4815b",
     "9cb8f3568e500350043cf29a6d7d4fac3b825f281dd94804dede2bbc5e46a5e2",
     "cf5dc9cdc4a873e9b436dbeb5d54026e86fd6f234414d1064b9ea73f8b9580b5",

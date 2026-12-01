@@ -23,7 +23,9 @@ describe("the skills package plat writes", () => {
       if (
         path === "grill-with-docs/SKILL.md" ||
         path === "to-spec/SKILL.md" ||
-        path === "to-tickets/SKILL.md"
+        path === "to-tickets/SKILL.md" ||
+        path === "domain-modeling/ADR-FORMAT.md" ||
+        path === "domain-modeling/GLOSSARY-FORMAT.md"
       )
         continue;
       expect(pkg[path], path).toBe(git("show", `${BEFORE}:skills/${path}`));
