@@ -76,7 +76,6 @@ const setupJson = async (checkout: Checkout, args: string[] = []) => {
       missing: string[];
       gates: boolean | null;
       agentsMd: string | null;
-      runningUnattended: boolean | null;
       hostingOk: boolean | null;
       problem: string | null;
     }[];
@@ -85,7 +84,7 @@ const setupJson = async (checkout: Checkout, args: string[] = []) => {
 
 const SET_UP = {
   ".sandcastle/gates.yaml": "setup: true\n",
-  "AGENTS.md": "# Backend\n\n## Running unattended\n\nNobody answers.\n",
+  "AGENTS.md": "# Backend\n\nHow to run the tests: pnpm test\n",
 };
 
 const worktreeOf = (name: string) => join(ws.afkHome, "setup/backend", name);
@@ -173,9 +172,10 @@ describe("plat setup makes a worktree for each repo origin lacks the setup for",
     expect(out.repos[0]).toMatchObject({
       gates: false,
       agentsMd: "missing",
-      runningUnattended: false,
       missing: [".sandcastle/gates.yaml", "AGENTS.md"],
     });
+    expect(out.repos[0]).not.toHaveProperty("runningUnattended");
+    expect(out.repos[0].missing).not.toContain("AGENTS.md#Running unattended");
     for (const name of ["backend", "frontend"]) {
       const worktree = worktreeOf(name);
       expect(gitOrThrow(worktree, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe(
@@ -270,9 +270,13 @@ describe("plat setup makes a worktree for each repo origin lacks the setup for",
     );
     expect(out.repos[0]).toMatchObject({
       agentsMd: "present",
-      runningUnattended: false,
-      missing: [".sandcastle/gates.yaml", "AGENTS.md#Running unattended"],
+      missing: [".sandcastle/gates.yaml"],
     });
+    expect(out.repos[0]).not.toHaveProperty("runningUnattended");
+    expect(out.repos[0].missing).not.toContain("AGENTS.md#Running unattended");
+    expect(readFileSync(join(worktreeOf("backend"), "AGENTS.md"), "utf8")).toBe(
+      "# Backend\n",
+    );
   });
 
   it("removes an older afk-setup's clean leftovers and keeps ones with work in them", async () => {
@@ -339,6 +343,41 @@ describe("plat setup and an older afk-setup's worktree with commits origin lacks
 });
 
 describe("plat setup on a project set up already", () => {
+  it("does not require Running unattended when origin already has the gate and AGENTS.md", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/backend.git",
+      SET_UP,
+    );
+
+    const out = await setupJson(backend);
+
+    expect(out.repos[0]).toMatchObject({
+      worktree: null,
+      missing: [],
+    });
+    expect(out.repos[0].missing).not.toContain("AGENTS.md#Running unattended");
+    expect(out.repos[0]).not.toHaveProperty("runningUnattended");
+    expect(readFileSync(join(backend.dir, "AGENTS.md"), "utf8")).toBe(
+      SET_UP["AGENTS.md"],
+    );
+  });
+
+  it("leaves Running unattended in place when origin already has that section", async () => {
+    const agents = "# Backend\n\n## Running unattended\n\nNobody answers.\n";
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/backend.git",
+      { ".sandcastle/gates.yaml": "setup: true\n", "AGENTS.md": agents },
+    );
+
+    const result = await setup(backend);
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("set up on origin, nothing to do");
+    expect(readFileSync(join(backend.dir, "AGENTS.md"), "utf8")).toBe(agents);
+  });
+
   it("on another machine, only writes this machine's planning files and says 本机已就绪", async () => {
     const backend = ws.checkout(
       "backend",
@@ -468,7 +507,7 @@ describe("plat setup --finish", () => {
     writeFileSync(join(worktree, ".sandcastle/gates.yaml"), "setup: true\n");
     writeFileSync(
       join(worktree, "AGENTS.md"),
-      "# Backend\n\n## Running unattended\n\nNobody answers.\n",
+      "# Backend\n\nHow to run the tests: pnpm test\n",
     );
 
     const [result] = await Promise.all([
