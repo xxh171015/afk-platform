@@ -206,7 +206,6 @@ export {
   SANDBOX_KIND_LABEL,
   SANDBOX_OOM_ERROR,
   SANDBOX_RUN_LABEL,
-  SANDBOX_SKILLS_DIR,
   SandboxOomError,
   SandcastleAgentRunner,
   SandcastleGateSandbox,

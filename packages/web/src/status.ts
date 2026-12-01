@@ -71,5 +71,7 @@ export function prStateLabel(state: string): string {
 }
 
 export function shortSha(sha: string): string {
-  return sha.slice(0, 7);
+  const plus = sha.indexOf("+");
+  if (plus < 0) return sha.slice(0, 7);
+  return `${sha.slice(0, 7)}${sha.slice(plus)}`;
 }

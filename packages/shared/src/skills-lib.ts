@@ -2,13 +2,9 @@ import { readSkillsTree } from "./skills-lib-text.ts";
 
 // What the platform takes from mattpocock/skills at SKILLS_SHA. True upstream lives in skills/upstream/; a changed
 // file is in skills/local/ at the same path; platform-owned skills are in skills/own/. Read: local if present, else
-// upstream. packages/pipeline/skills is still what the worker mounts (byte-identical to the resolved sandbox skills
-// until that copy is generated at start).
+// upstream. The worker writes the four sandbox skills under AFK_HOME/skills/<content-hash> at start.
 
-export const VENDORED_DIRS = [
-  "skills/upstream",
-  "packages/pipeline/skills",
-] as const;
+export const VENDORED_DIRS = ["skills/upstream"] as const;
 
 // Name → path upstream.
 export const PLANNING_SKILLS = {

@@ -12,7 +12,6 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
 import {
   createBindMountSandboxProvider,
   createSandbox,
@@ -73,11 +72,8 @@ const JOB_LOST_REASON = "job-lost";
 
 export const SKILLS_SANDBOX_PATH = "/home/agent/.cursor/skills";
 export const CHECK_RESULT_SANDBOX_PATH = "/home/agent/afk/check-result.mjs";
-// The skills the agents run (implement, tdd, code-review, codebase-design), copied unchanged from mattpocock/skills at
-// SKILLS_SHA (packages/pipeline/skills/VENDORED.md). The worker mounts this folder at SKILLS_SANDBOX_PATH.
-export const SANDBOX_SKILLS_DIR = fileURLToPath(
-  new URL("../skills/", import.meta.url),
-);
+// The skills the agents run (implement, tdd, code-review, codebase-design). The worker writes them under
+// AFK_HOME/skills/<content-hash> at start and mounts that folder at SKILLS_SANDBOX_PATH.
 export const CONTEXT_SANDBOX_PATH = "/context";
 export const DEPS_CACHE_SANDBOX_PATH = "/deps-cache";
 

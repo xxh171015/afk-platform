@@ -1,7 +1,14 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { prepareSandboxSkills } from "@afk/shared";
 import { StructuredOutputError } from "@ai-hero/sandcastle";
 import { afterEach, describe, expect, it } from "vitest";
 import { ImplementOutputSchema, recoverStructuredOutput } from "./agent.ts";
@@ -14,7 +21,6 @@ import {
   classifyAgentError,
   DEPS_CACHE_SANDBOX_PATH,
   recoverTaggedOutput,
-  SANDBOX_SKILLS_DIR,
   type SandboxDocker,
   type SandcastleConfig,
   SandcastleGateSandbox,
@@ -150,7 +156,7 @@ describe("the environment", () => {
     });
     await startProvider({
       image: "sandcastle:afk-platform",
-      mounts: sandboxMounts({ skillsMount: SANDBOX_SKILLS_DIR }),
+      mounts: sandboxMounts({ skillsMount: "/host/skills" }),
       kind: "agent",
       env: placement?.env,
       docker: fake.docker,
@@ -236,9 +242,12 @@ function expectHardened(args: string[], kind: "agent" | "gate", runId = "R-9") {
 }
 
 let repo: TestRepo | undefined;
+const homes: string[] = [];
 afterEach(() => {
   repo?.cleanup();
   repo = undefined;
+  for (const home of homes.splice(0))
+    rmSync(home, { recursive: true, force: true });
 });
 
 function gateConfig(
@@ -250,7 +259,7 @@ function gateConfig(
     cwd: repo?.dir as string,
     image: "sandcastle:afk-platform",
     model: "m",
-    skillsMount: SANDBOX_SKILLS_DIR,
+    skillsMount: "/host/skills",
     cursorApiKey: "k",
     logDir,
     runId: "R-9",
@@ -264,7 +273,7 @@ describe("the hardened sandbox", () => {
     const fake = recordingDocker();
     await startProvider({
       image: "sandcastle:afk-platform",
-      mounts: sandboxMounts({ skillsMount: SANDBOX_SKILLS_DIR }),
+      mounts: sandboxMounts({ skillsMount: "/host/skills" }),
       kind: "gate",
       runId: "R-9",
       docker: fake.docker,
@@ -289,8 +298,8 @@ describe("the hardened sandbox", () => {
     await startProvider({
       image: "sandcastle:afk-platform",
       mounts: sandboxMounts({
-        ctxDir: SANDBOX_SKILLS_DIR,
-        skillsMount: SANDBOX_SKILLS_DIR,
+        ctxDir: "/host/ctx",
+        skillsMount: "/host/skills",
       }),
       kind: "agent",
       runId: "R-9",
@@ -362,7 +371,7 @@ describe("the hardened sandbox", () => {
     const fake = recordingDocker();
     await startProvider({
       image: "sandcastle:afk-platform",
-      mounts: sandboxMounts({ skillsMount: SANDBOX_SKILLS_DIR }),
+      mounts: sandboxMounts({ skillsMount: "/host/skills" }),
       kind: "gate",
       runId: "R-9",
       limits: { memory: "1g", pids: 256, cpus: 0.5, shmSize: "64m" },
@@ -384,8 +393,8 @@ describe("the hardened sandbox", () => {
       {
         image: "sandcastle:afk-platform",
         mounts: sandboxMounts({
-          ctxDir: SANDBOX_SKILLS_DIR,
-          skillsMount: SANDBOX_SKILLS_DIR,
+          ctxDir: "/host/ctx",
+          skillsMount: "/host/skills",
         }),
         env: { AFK_NPM_REGISTRIES: "https://example.invalid" },
         network: "afk-r-9_default",
@@ -416,11 +425,30 @@ describe("the hardened sandbox", () => {
     ).toBe(true);
     expect(
       volumes.some((v) =>
-        v.includes(`${SANDBOX_SKILLS_DIR}:/home/agent/.cursor/skills:ro`),
+        v.includes("/host/skills:/home/agent/.cursor/skills:ro"),
       ),
     ).toBe(true);
+    expect(volumes.some((v) => v.includes("/host/ctx:/context:ro"))).toBe(true);
+  });
+
+  it("mounts AFK_HOME/skills/<content-hash> read-only as the skills directory", async () => {
+    const home = mkdtempSync(join(tmpdir(), "afk-home-"));
+    homes.push(home);
+    const { dir, hash } = prepareSandboxSkills(home);
+    expect(dir).toBe(join(home, "skills", hash.slice(0, 16)));
+    const fake = recordingDocker();
+    await startProvider({
+      image: "sandcastle:afk-platform",
+      mounts: sandboxMounts({ skillsMount: dir }),
+      kind: "agent",
+      runId: "R-9",
+      docker: fake.docker,
+    });
+    const volumes = dockerRunOf(fake.calls).flatMap((arg, i, run) =>
+      run[i - 1] === "-v" ? [arg] : [],
+    );
     expect(
-      volumes.some((v) => v.includes(`${SANDBOX_SKILLS_DIR}:/context:ro`)),
+      volumes.some((v) => v.includes(`${dir}:/home/agent/.cursor/skills:ro`)),
     ).toBe(true);
   });
 
@@ -429,8 +457,8 @@ describe("the hardened sandbox", () => {
     await startProvider({
       image: "sandcastle:afk-platform",
       mounts: sandboxMounts({
-        ctxDir: SANDBOX_SKILLS_DIR,
-        skillsMount: SANDBOX_SKILLS_DIR,
+        ctxDir: "/host/ctx",
+        skillsMount: "/host/skills",
         checkResultMount: "/host/check-result.mjs",
       }),
       kind: "agent",
@@ -522,7 +550,7 @@ describe("a sandbox that ran out of memory", () => {
     const fake = oomDocker({ execCode: 137, oomKilled: true });
     const sandbox = await startProvider({
       image: "sandcastle:afk-platform",
-      mounts: sandboxMounts({ skillsMount: SANDBOX_SKILLS_DIR }),
+      mounts: sandboxMounts({ skillsMount: "/host/skills" }),
       kind: "gate",
       runId: "R-9",
       docker: fake.docker,
@@ -538,7 +566,7 @@ describe("a sandbox that ran out of memory", () => {
     const fake = oomDocker({ execCode: 0, oomKilled: true });
     const sandbox = await startProvider({
       image: "sandcastle:afk-platform",
-      mounts: sandboxMounts({ skillsMount: SANDBOX_SKILLS_DIR }),
+      mounts: sandboxMounts({ skillsMount: "/host/skills" }),
       kind: "gate",
       runId: "R-9",
       docker: fake.docker,
@@ -554,7 +582,7 @@ describe("a sandbox that ran out of memory", () => {
     const fake = oomDocker({ execCode: 1, oomKilled: false });
     const sandbox = await startProvider({
       image: "sandcastle:afk-platform",
-      mounts: sandboxMounts({ skillsMount: SANDBOX_SKILLS_DIR }),
+      mounts: sandboxMounts({ skillsMount: "/host/skills" }),
       kind: "gate",
       runId: "R-9",
       docker: fake.docker,

@@ -5,10 +5,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runReviewCalibration } from "../packages/pipeline/src/review-calibration.ts";
-import {
-  SANDBOX_SKILLS_DIR,
-  SandcastleAgentRunner,
-} from "../packages/pipeline/src/sandcastle.ts";
+import { SandcastleAgentRunner } from "../packages/pipeline/src/sandcastle.ts";
+import { prepareSandboxSkills } from "../packages/shared/src/sandbox-skills.ts";
 import { loadConfig, parseEnvFile } from "../packages/worker/src/config.ts";
 
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
@@ -40,6 +38,7 @@ const config = loadConfig({
 });
 const logDir = join(config.home, "calibration-logs");
 mkdirSync(logDir, { recursive: true });
+const sandboxSkills = prepareSandboxSkills(config.home);
 
 const markdown = await runReviewCalibration({
   root: dir,
@@ -56,7 +55,7 @@ const markdown = await runReviewCalibration({
       cwd: repoDir,
       image: config.image,
       model: config.model,
-      skillsMount: SANDBOX_SKILLS_DIR,
+      skillsMount: sandboxSkills.dir,
       cursorApiKey: config.cursorApiKey,
       logDir,
       limits: config.sandboxLimits,
