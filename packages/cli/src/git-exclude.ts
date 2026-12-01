@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
 // Files plat writes into a checkout for this machine only: kept out of git through the repo's .git/info/exclude,
@@ -46,4 +52,26 @@ export function excludeLocally(repo: string, paths: string[]): string[] {
     `${text && !text.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
   );
   return missing;
+}
+
+/** Drops exclude lines for which `drop` is true; returns the lines removed. */
+export function dropExcludeLines(
+  repo: string,
+  drop: (line: string) => boolean,
+): string[] {
+  const file = excludeFile(repo);
+  if (!existsSync(file)) return [];
+  const text = readFileSync(file, "utf8");
+  const body = text.endsWith("\n")
+    ? text.slice(0, -1).split("\n")
+    : text.split("\n");
+  const kept: string[] = [];
+  const removed: string[] = [];
+  for (const line of body) {
+    if (drop(line)) removed.push(line);
+    else kept.push(line);
+  }
+  if (removed.length === 0) return [];
+  writeFileSync(file, kept.length === 0 ? "" : `${kept.join("\n")}\n`);
+  return removed;
 }
