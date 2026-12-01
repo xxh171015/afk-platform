@@ -27,8 +27,7 @@ Speak the person's language in chat. Show plat's output when it carries a proble
 For each repo with a `worktree`, work in that worktree, never in the person's checkout. `missing` lists what plat could tell is not there:
 
 - **`.sandcastle/gates.yaml`**: write it following [gates.md](gates.md). When test uses a filtered package list, vet/build must use the same set (gates.md「Same package set in every command」).
-- **AGENTS.md**: the agent that implements tickets reads it. Write it from the code: what the repo is, where things live, how to run it, its conventions, how to run the tests and a single test file, the repo's existing standards documents (`CONTRIBUTING.md`, `CODING_STANDARDS.md`, files under `docs/` that say how to write code) as a fallback for Standards review, and the section "Running unattended": nobody answers questions during a run; when a decision only a person can make comes up, the agent reports `cannot-proceed` and ends.
-- **`AGENTS.md#Running unattended`**: add that section to the `AGENTS.md` (or `CLAUDE.md`) that is there.
+- **AGENTS.md**: the agent that implements tickets reads it. Write it from the code: what the repo is, where things live, how to run it, its conventions, how to run the tests and a single test file, and the repo's existing standards documents (`CONTRIBUTING.md`, `CODING_STANDARDS.md`, files under `docs/` that say how to write code) as a fallback for Standards review. Do not add a section about nobody answering during a run: the platform overlay already has that rule. If the file already has one, leave it.
 
 When `AGENTS.md` (or `CLAUDE.md`) is there, also check it says how to run the tests, how to run a single test file, and which standards documents exist; add only what is missing and keep the rest as it is. Do not commit: `--finish` does.
 
