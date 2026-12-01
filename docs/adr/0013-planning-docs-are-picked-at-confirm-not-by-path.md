@@ -1,6 +1,6 @@
 # 规划文档由人在 confirm 时选定，不按路径挑
 
-规划仓库里这次规划改的文件，在 `plat spec confirm` 时由人选定交给平台，不按固定路径或类型挑。confirm 列出规划仓库里所有本地改动（没提交的、新建未忽略的、提交了没推送的、删除的；本机专用的规划文件不在清单里），人选哪些交给平台；有改动又没选时不放行。规划仓库认不出、导入时有改动却在页面确认，都要说出来，不能悄悄放行。本篇取代 [ADR 0005](0005-planning-docs-go-with-the-spec-committed-by-the-platform.md) 里「规划文档是哪几个路径」的部分；0005 其余内容不变：平台替人提交、规划提交是集成分支的第一个提交、补丁合不进去时 retry / waive。
+规划仓库里这次规划改的文件，在 `plat spec confirm` 时由人选定交给平台，不按固定路径或类型挑。confirm 列出规划仓库里所有本地改动（没提交的、新建未忽略的、提交了没推送的、删除的；本机专用的规划文件不在清单里），人选哪些交给平台；有改动又没选时不放行。规划仓库认不出、导入时有改动却在页面确认，都要说出来，不能悄悄放行。本篇取代 [ADR 0005](0005-planning-docs-go-with-the-spec-committed-by-the-platform.md) 里「规划文档是哪几个路径」的部分；0005 其余内容不变：平台替人提交、规划提交是集成分支的第一个提交、补丁合不进去时 retry / waive。「本机专用的规划文件」按 [ADR 0014](0014-platform-writes-only-non-colliding-paths.md) 指 `.afk/`，其余不变。
 
 ## Considered Options
 
