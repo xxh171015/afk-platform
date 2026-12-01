@@ -71,7 +71,7 @@ describe("plat spec create on a machine that is not set up for planning", () => 
     expect(machine.out.join("")).toBe("S-7\n参考仓库：无\n");
     const warnings = machine.err.join("");
     expect(warnings).toContain(
-      "this repo is not set up for the platform (no .afk/issue-tracker.md): plat sync",
+      "this repo is not set up for the platform (no .afk/issue-tracker.md): follow `.agents/skills/afk-setup/SKILL.md`",
     );
     expect(warnings).toContain("afk-to-spec");
     expect(warnings).toContain("afk-to-tickets");

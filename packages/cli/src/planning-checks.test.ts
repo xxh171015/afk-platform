@@ -57,13 +57,17 @@ describe("trackerDocWarnings", () => {
     );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("out of date");
-    expect(warnings[0]).toContain("plat sync again");
+    expect(warnings[0]).toContain(
+      "follow `.agents/skills/afk-setup/SKILL.md` again",
+    );
+    expect(warnings[0]).not.toContain("plat sync");
   });
 
   it("warns that the repo is not set up when the document does not exist", async () => {
     const warnings = await trackerDocWarnings(files({}), load, 3);
     expect(warnings[0]).toContain(".afk/issue-tracker.md");
-    expect(warnings[0]).toContain("plat sync");
+    expect(warnings[0]).toContain("follow `.agents/skills/afk-setup/SKILL.md`");
+    expect(warnings[0]).not.toContain("plat sync");
   });
 
   it("warns when the document has no version line to regenerate it from", async () => {
@@ -73,7 +77,8 @@ describe("trackerDocWarnings", () => {
       3,
     );
     expect(warnings[0]).toContain(".afk/issue-tracker.md");
-    expect(warnings[0]).toContain("plat sync");
+    expect(warnings[0]).toContain("follow `.agents/skills/afk-setup/SKILL.md`");
+    expect(warnings[0]).not.toContain("plat sync");
   });
 
   it("warns that it could not compare when the project cannot be read", async () => {

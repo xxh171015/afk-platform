@@ -15,6 +15,8 @@ import {
   type TrackerDocProject,
 } from "./tracker-doc.ts";
 
+const SETUP_SKILL = "follow `.agents/skills/afk-setup/SKILL.md`";
+
 // What `plat spec create` and `plat tickets import` check about the planning machine before they publish. Both only
 // ever warn: a failed look is no reason to fail the command (docs/specs/m1-platform.md「plat CLI」).
 
@@ -35,17 +37,13 @@ export async function trackerDocWarnings(
   const found = await readTrackerTarget(readFile);
   if (!found) {
     return [
-      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SKILLS_FIX}`,
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP_SKILL}`,
     ];
   }
   const projectId = project ?? found.project;
   let current: string;
   try {
-    current = renderTrackerDoc(
-      await loadProject(projectId),
-      found.repo,
-      found.path === TRACKER_DOC_PATH ? { platformOnly: true } : undefined,
-    );
+    current = renderTrackerDoc(await loadProject(projectId), found.repo);
   } catch {
     return [
       `warning: could not compare ${found.path} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SKILLS_FIX} again`,
@@ -56,14 +54,14 @@ export async function trackerDocWarnings(
     doc = await readFile(found.path);
   } catch {
     return [
-      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SKILLS_FIX}`,
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP_SKILL}`,
     ];
   }
   const stale =
     current === doc
       ? []
       : [
-          `warning: ${found.path} is out of date (the template, the project settings or the file itself changed): ${SKILLS_FIX} again`,
+          `warning: ${found.path} is out of date (the template, the project settings or the file itself changed): ${SETUP_SKILL} again`,
         ];
   return stale;
 }

@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -8,21 +7,15 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
-  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { SKILLS_PACKAGE } from "@afk/shared";
 import { ATTACHED_SKILLS, skillFiles } from "@afk/shared/skills-lib";
 import { excludeLocally, platformExcludePaths } from "./git-exclude.ts";
-import {
-  isHistoricalSkill,
-  isOldSkillName,
-  OLD_SKILL_NAMES,
-  removedStamp,
-} from "./old-layout.ts";
+import { OLD_SKILL_NAMES } from "./old-layout.ts";
 import { readSkillsPackage } from "./skills-package-text.ts";
 
 // Where `plat sync` and `plat update` (and afk-setup through them) put afk-setup and the planning skills: in the
@@ -136,16 +129,6 @@ function isFilesDir(repo: string, dir: string): boolean {
   }
 }
 
-function movePath(from: string, to: string): void {
-  mkdirSync(dirname(to), { recursive: true });
-  try {
-    renameSync(from, to);
-  } catch {
-    cpSync(from, to, { recursive: true });
-    rmSync(from, { recursive: true, force: true });
-  }
-}
-
 function writeFiles(dir: string, wanted: Record<string, string>): void {
   rmSync(dir, { recursive: true, force: true });
   for (const [path, text] of Object.entries(wanted)) {
@@ -191,92 +174,22 @@ export function writeAttachedSkills(
   return changed;
 }
 
-function copyFiles(path: string): Record<string, string> | undefined {
-  if (isLink(path)) {
-    try {
-      return filesIn(realpathSync(path));
-    } catch {
-      return undefined;
-    }
-  }
-  return filesIn(path);
-}
-
-function skipOldCopy(
-  newLayout: boolean,
-  skill: string,
-  present: boolean,
-  files: Record<string, string> | undefined,
-): boolean {
-  if (!newLayout || !isOldSkillName(skill)) return false;
-  if (!present) return true;
-  if (files === undefined) return false;
-  return !isHistoricalSkill(skill, files);
-}
-
-function backupCopy(
-  repo: string,
-  rel: string,
-  destRoot: string | undefined,
-  lines: string[],
-): void {
-  const from = join(repo, rel);
-  if (!destRoot) {
-    rmSync(from, { recursive: true, force: true });
-    return;
-  }
-  const to = join(destRoot, rel);
-  movePath(from, to);
-  lines.push(`backed up ${rel} to ${to}`);
-}
-
 // Writes one skill: its files under .agents/skills, a link from .claude/skills, and from .cursor/skills when an
 // earlier install made one there. True when anything changed.
-function writeSkill(
-  repo: string,
-  skill: string,
-  newLayout: boolean,
-  destRoot: string | undefined,
-  lines: string[],
-): boolean {
+function writeSkill(repo: string, skill: string): boolean {
   const wanted = packageSkillFiles(skill);
   const filesDir = join(repo, FILES_DIR, skill);
-  const filesRel = `${FILES_DIR}/${skill}`;
   let changed = false;
-  const agentsPresent = isThere(filesDir);
-  const agentsFiles = copyFiles(filesDir);
-  if (!skipOldCopy(newLayout, skill, agentsPresent, agentsFiles)) {
-    if (!sameFiles(filesIn(filesDir), wanted)) {
-      if (
-        agentsPresent &&
-        isOldSkillName(skill) &&
-        !isLink(filesDir) &&
-        agentsFiles !== undefined &&
-        !isHistoricalSkill(skill, agentsFiles)
-      )
-        backupCopy(repo, filesRel, destRoot, lines);
-      writeFiles(filesDir, wanted);
-      changed = true;
-    }
+  if (!sameFiles(filesIn(filesDir), wanted)) {
+    writeFiles(filesDir, wanted);
+    changed = true;
   }
   for (const dir of LINK_DIRS) {
     const link = join(repo, dir, skill);
-    const rel = `${dir}/${skill}`;
     if (dir !== ".claude/skills" && !isThere(link)) continue;
     if (isFilesDir(repo, dir)) continue;
-    const present = isThere(link);
-    const files = copyFiles(link);
-    if (skipOldCopy(newLayout, skill, present, files)) continue;
     if (isLink(link) && readlinkSync(link) === linkTarget(skill)) continue;
-    if (
-      present &&
-      !isLink(link) &&
-      isOldSkillName(skill) &&
-      files !== undefined &&
-      !isHistoricalSkill(skill, files)
-    )
-      backupCopy(repo, rel, destRoot, lines);
-    else rmSync(link, { recursive: true, force: true });
+    rmSync(link, { recursive: true, force: true });
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(linkTarget(skill), link);
     changed = true;
@@ -340,7 +253,6 @@ export interface SkillsInstall {
 /** Writes afk-setup and the planning skills into the planning repo; the lines that say what it did. */
 export function installSkills({
   home,
-  afkHome,
   repo,
   onlyWhereInstalled = false,
 }: SkillsInstall): string[] {
@@ -361,14 +273,10 @@ export function installSkills({
     });
     const replaced: string[] = [];
     let changed = false;
-    const newLayout = existsSync(join(repo, FILES_DIR, "afk-to-spec"));
-    const destRoot = afkHome
-      ? join(afkHome, "removed", basename(repo), removedStamp())
-      : undefined;
     for (const skill of skills) {
       if (tracked.includes(skill)) continue;
       const before = copyIn(repo, skill);
-      if (!writeSkill(repo, skill, newLayout, destRoot, lines)) continue;
+      if (!writeSkill(repo, skill)) continue;
       changed = true;
       if (before !== undefined && !sameFiles(before, packageSkillFiles(skill)))
         replaced.push(skill);

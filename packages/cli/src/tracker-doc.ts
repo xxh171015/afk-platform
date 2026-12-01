@@ -82,7 +82,6 @@ export function withRepoReferenceFlags(
 export function renderTrackerDoc(
   project: TrackerDocProject,
   repoName: string,
-  _options?: { platformOnly?: boolean },
 ): string {
   const repo = project.repos.find((r) => r.name === repoName);
   if (!repo) {

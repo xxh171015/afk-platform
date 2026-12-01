@@ -157,7 +157,7 @@ describe("renderTrackerDoc", () => {
   });
 
   it("platform-only rendering is the platform part plus multi-repo and integration when needed, without routing or host seeds", () => {
-    const one = renderTrackerDoc(single, "backend", { platformOnly: true });
+    const one = renderTrackerDoc(single, "backend");
     expect(one.split("\n")[0]).toMatch(/^<!-- plat tracker-doc /);
     expect(one).toContain("## On the platform (`plat`)");
     expect(one).toContain("plat spec create --project 3");
@@ -167,7 +167,7 @@ describe("renderTrackerDoc", () => {
     expect(one).not.toContain("Several repos");
     expect(one).not.toContain("Integration tickets");
 
-    const many = renderTrackerDoc(several, "frontend", { platformOnly: true });
+    const many = renderTrackerDoc(several, "frontend");
     expect(many).toContain("### Several repos");
     expect(many).toContain("### Integration tickets");
     expect(many).not.toContain("| A skill says");
@@ -176,7 +176,7 @@ describe("renderTrackerDoc", () => {
 });
 
 describe("readTrackerTarget", () => {
-  const plat = renderTrackerDoc(single, "backend", { platformOnly: true });
+  const plat = renderTrackerDoc(single, "backend");
   const github = "# Issue tracker: GitHub\n\nIssues live on GitHub.\n";
   const files = (entries: Record<string, string>) => async (path: string) => {
     const text = entries[path];

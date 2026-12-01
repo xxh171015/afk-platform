@@ -458,8 +458,10 @@ describe("plat init", () => {
     expect(planning).toContain("/afk-grill-with-docs");
     expect(planning).toContain("/afk-to-spec");
     expect(planning).toContain("/afk-to-tickets");
-    expect(planning).toContain("docs/agents/domain.md");
-    expect(planning).toContain(".afk/domain.md");
+    expect(planning).toContain(
+      "术语和已定决策看 `docs/agents/domain.md`，没有就看 `.afk/domain.md`。",
+    );
+    expect(planning).not.toContain("领域文档");
     expect(planning).toContain("run `plat sync`");
     expect(planning).toContain("把清单给人看，问哪些是这次规划改的");
     expect(read(".afk/domain.md")).toBe(

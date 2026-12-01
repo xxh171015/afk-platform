@@ -7,7 +7,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { prepareSandboxSkills, SKILLS_SHA, type Stage } from "@afk/shared";
+import { SKILLS_SHA, type Stage } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { afterEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import {

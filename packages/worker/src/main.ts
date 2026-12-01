@@ -28,9 +28,9 @@ import {
   DEFAULT_DISK_WARN_GIB,
   diskGib,
   GIB,
-  prepareSandboxSkills,
   repoHost,
 } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { createWorkerApi, reportCleanup, reportCodeHosts } from "./api.ts";
 import { writeCheckResultBundle } from "./check-result-bundle.ts";
 import { gitlabCredentialFiles, workerCodeHosts } from "./code-hosts.ts";

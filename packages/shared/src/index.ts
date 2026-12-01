@@ -318,8 +318,6 @@ export type {
   RunnableInput,
 } from "./runnable.ts";
 export { isRunnable } from "./runnable.ts";
-export type { SandboxSkills } from "./sandbox-skills.ts";
-export { prepareSandboxSkills } from "./sandbox-skills.ts";
 export type { Edge, EdgeKind, LinkKind, Spec, Ticket } from "./schemas.ts";
 export {
   EDGE_KINDS,

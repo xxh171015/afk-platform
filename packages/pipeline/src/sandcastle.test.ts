@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { prepareSandboxSkills } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { StructuredOutputError } from "@ai-hero/sandcastle";
 import { afterEach, describe, expect, it } from "vitest";
 import { ImplementOutputSchema, recoverStructuredOutput } from "./agent.ts";

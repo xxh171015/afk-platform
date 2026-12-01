@@ -58,9 +58,7 @@ function planWrites(
   project: TrackerDocProject,
   repoName: string,
 ): { files: PlannedFile[]; localPaths: string[] } {
-  const platformDoc = renderTrackerDoc(project, repoName, {
-    platformOnly: true,
-  });
+  const platformDoc = renderTrackerDoc(project, repoName);
 
   const files: PlannedFile[] = [
     {

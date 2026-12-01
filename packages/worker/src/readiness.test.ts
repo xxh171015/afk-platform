@@ -7,7 +7,7 @@ import {
   makeRepo,
   type TestRepo,
 } from "@afk/pipeline/testing";
-import { prepareSandboxSkills } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { afterEach, describe, expect, it } from "vitest";
 import { runReadinessGate } from "./readiness.ts";
 import { RepoStore } from "./repos.ts";
