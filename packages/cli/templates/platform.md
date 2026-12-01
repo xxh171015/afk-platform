@@ -1,4 +1,4 @@
-<!-- tracker-doc template for mattpocock/skills@4ae2317ddb22b046e26455e4f9c9b3aaaf62212d -->
+<!-- tracker-doc template for mattpocock/skills@fe3b143d813e0d9f0b22531e4e4c5f239745d643 -->
 
 ## On the platform (`plat`)
 
@@ -42,7 +42,7 @@ no access), write the concrete behaviour into the spec body. Refresh a pinned SH
   The same goes for the repo's setup on `afk/setup` (gates.yaml, this doc, the agent docs): the platform starts
   each spec's integration branch with it, so it is not merged on its own.
 - **A repo the project does not have yet** (a ticket would name a repo in `repo`, `refs` or `environment` that
-  `plat tickets import` says does not belong to the project): set it up yourself with the afk-setup skill, from its
+  `plat tickets import` says does not belong to the project): follow `.agents/skills/afk-setup/SKILL.md`, from its
   checkout among this workspace's folders, without asking the person; then import again. Tell the person in one
   line, with its `afk/setup` gate check. Nothing is merged first: the setup on `afk/setup` reaches the default
   branch with the spec's {{HOST_PR}}.

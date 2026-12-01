@@ -246,7 +246,7 @@ export function planImport(
     const where = `ticket ${ticket.key}`;
     if (!repos.has(ticket.repo)) {
       errors.push(
-        `${where}: repo ${ticket.repo} does not belong to the project (its repos: ${[...repos.keys()].join(", ")}); if it is another repo, set it up with the afk-setup skill (its checkout is a workspace folder), then import again`,
+        `${where}: repo ${ticket.repo} does not belong to the project (its repos: ${[...repos.keys()].join(", ")}); if it is another repo, follow \`.agents/skills/afk-setup/SKILL.md\` (its checkout is a workspace folder), then import again`,
       );
     } else if (repos.get(ticket.repo)?.reference) {
       errors.push(

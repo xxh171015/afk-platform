@@ -9,19 +9,18 @@ import {
   SETUP_BRANCH,
 } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
-import { CLAUDE_RULES_PATH, CURSOR_RULES_PATH } from "./agent-docs.ts";
-import { TRACKER_DOC_PATH } from "./init.ts";
+import { oldLayoutRemainder } from "./old-layout.ts";
 import {
   skillsWarnings,
   trackerDocWarnings,
   versionWarnings,
 } from "./planning-checks.ts";
 import { SKILLS_FIX } from "./skills-install.ts";
-import { type TrackerDocProject, trackerDocTarget } from "./tracker-doc.ts";
+import { readTrackerTarget, type TrackerDocProject } from "./tracker-doc.ts";
 
 const GATES_PATH = ".sandcastle/gates.yaml";
 const AGENTS_MD = "AGENTS.md";
-const SETUP = "run the afk-setup skill";
+const SETUP = "/afk-setup";
 const NODE_MAJOR_MIN = 20;
 
 export interface DoctorInput {
@@ -85,11 +84,7 @@ async function trackerDocProjectIdOf(
   read: (path: string) => Promise<string>,
 ): Promise<number | undefined> {
   if (input.projectId !== undefined) return input.projectId;
-  try {
-    return trackerDocTarget(await read(TRACKER_DOC_PATH))?.project;
-  } catch {
-    return undefined;
-  }
+  return (await readTrackerTarget(read))?.project;
 }
 
 export async function collectDoctorReport(
@@ -169,20 +164,31 @@ export async function collectDoctorReport(
       : await trackerDocWarnings(read, input.loadProject, projectId);
   items.push(item("tracker-doc", "Tracker doc", tracker, SETUP));
 
-  const rules = [CLAUDE_RULES_PATH, CURSOR_RULES_PATH].filter((path) =>
-    existsSync(join(cwd, path)),
-  );
-  items.push(
-    rules.length > 0
-      ? { id: "local-rules", title: "local rules", status: "ok" }
-      : {
-          id: "local-rules",
-          title: "local rules",
-          status: "fail",
-          detail: `${CLAUDE_RULES_PATH} and ${CURSOR_RULES_PATH} are missing`,
-          command: SETUP,
-        },
-  );
+  const remainder = oldLayoutRemainder(cwd);
+  const oldPaths = [
+    ...remainder.removable,
+    ...remainder.restore.map((r) => r.path),
+  ];
+  if (oldPaths.length === 0) {
+    items.push({ id: "old-layout", title: "old layout", status: "ok" });
+  } else if (remainder.removable.length > 0) {
+    items.push({
+      id: "old-layout",
+      title: "old layout",
+      status: "warn",
+      detail: `still present: ${oldPaths.join(", ")}`,
+      command: "plat leave, then plat sync, then plat setup",
+    });
+  } else {
+    items.push({
+      id: "old-layout",
+      title: "old layout",
+      status: "warn",
+      detail: remainder.restore
+        .map((r) => `${r.path}: ${r.command}`)
+        .join("; "),
+    });
+  }
 
   const inGit = git(cwd, ["rev-parse", "--show-toplevel"]).ok;
   if (inGit) {

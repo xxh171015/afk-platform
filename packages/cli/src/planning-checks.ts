@@ -1,5 +1,8 @@
 import { SETUP_BRANCH } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
+import { ATTACHED_SKILLS, skillFiles } from "@afk/shared/skills-lib";
+import { TRACKER_DOC_PATH } from "./init.ts";
+import { oldLayoutHint } from "./old-layout.ts";
 import {
   packageSkillFiles,
   packageSkills,
@@ -7,21 +10,19 @@ import {
   SKILLS_FIX,
 } from "./skills-install.ts";
 import {
+  readTrackerTarget,
   renderTrackerDoc,
   type TrackerDocProject,
-  trackerDocTarget,
 } from "./tracker-doc.ts";
+
+const SETUP_SKILL = "follow `.agents/skills/afk-setup/SKILL.md`";
 
 // What `plat spec create` and `plat tickets import` check about the planning machine before they publish. Both only
 // ever warn: a failed look is no reason to fail the command (docs/specs/m1-platform.md「plat CLI」).
 
 type ReadFile = (path: string) => Promise<string>;
 
-const DOC_PATH = "docs/agents/issue-tracker.md";
-
-// Setting a repo up, and bringing its tracker doc up to date, is the afk-setup skill's job (skills/afk-setup). The
-// planning agent reads these warnings and runs it itself: the person types nothing.
-const SETUP = "run the afk-setup skill";
+// Missing new-layout files are brought up with plat sync. Old-layout remnants need a person to run leave, then sync, then setup.
 
 /**
  * Warnings about the planning repo's tracker doc: it is compared whole with what `plat tracker-doc` prints now, so a
@@ -33,34 +34,42 @@ export async function trackerDocWarnings(
   loadProject: (id: number) => Promise<TrackerDocProject>,
   project: number | undefined,
 ): Promise<string[]> {
-  let doc: string;
-  try {
-    doc = await readFile(DOC_PATH);
-  } catch {
+  const found = await readTrackerTarget(readFile);
+  if (!found) {
     return [
-      `warning: this repo is not set up for the platform (no ${DOC_PATH}): ${SETUP}`,
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP_SKILL}`,
     ];
   }
-  const target = trackerDocTarget(doc);
-  if (!target) {
-    return [
-      `warning: ${DOC_PATH} has no version line naming its project and repo (the platform did not write it): ${SETUP} to replace it`,
-    ];
-  }
-  const projectId = project ?? target.project;
+  const projectId = project ?? found.project;
   let current: string;
   try {
-    current = renderTrackerDoc(await loadProject(projectId), target.repo);
+    current = renderTrackerDoc(await loadProject(projectId), found.repo);
   } catch {
     return [
-      `warning: could not compare ${DOC_PATH} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SETUP} again`,
+      `warning: could not compare ${found.path} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SKILLS_FIX} again`,
     ];
   }
-  return current === doc
-    ? []
-    : [
-        `warning: ${DOC_PATH} is out of date (the template, the project settings or the file itself changed): ${SETUP} again`,
-      ];
+  let doc: string;
+  try {
+    doc = await readFile(found.path);
+  } catch {
+    return [
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP_SKILL}`,
+    ];
+  }
+  const stale =
+    current === doc
+      ? []
+      : [
+          `warning: ${found.path} is out of date (the template, the project settings or the file itself changed): ${SETUP_SKILL} again`,
+        ];
+  return stale;
+}
+
+/** Old-layout remnants: a person should run leave, then sync, then setup. Never a reason to fail the command. */
+export function oldLayoutWarnings(repo: string): string[] {
+  const hint = oldLayoutHint(repo);
+  return hint ? [`warning: ${hint}`] : [];
 }
 
 /**
@@ -85,6 +94,17 @@ export async function skillsWarnings(
     }
     if (copies.length === 0) missing.push(skill);
     else if (!copies.includes(expected)) stale.push(skill);
+  }
+  for (const name of ATTACHED_SKILLS) {
+    const expected = skillFiles(name)["SKILL.md"];
+    if (expected === undefined) continue;
+    const path = `${repo}/.afk/skills/${name}/SKILL.md`;
+    try {
+      const text = await readFile(path);
+      if (text !== expected) stale.push(`.afk/skills/${name}`);
+    } catch {
+      missing.push(`.afk/skills/${name}`);
+    }
   }
   const warnings: string[] = [];
   if (missing.length > 0)
@@ -148,7 +168,7 @@ export function unreadyRepos(
     }
     if (repo.access?.files?.gates === false)
       lines.push(
-        `${repo.name} has no ${GATES_PATH} on its default branch or on ${SETUP_BRANCH}, so its tickets cannot pass a gate: set it up with the afk-setup skill, then confirm again`,
+        `${repo.name} has no ${GATES_PATH} on its default branch or on ${SETUP_BRANCH}, so its tickets cannot pass a gate: follow \`.agents/skills/afk-setup/SKILL.md\`, then confirm again`,
       );
     return lines;
   });
@@ -184,7 +204,7 @@ export function integrationWarnings(
       if (access.get(repo)?.files?.integrationCompose !== false) continue;
       if (addedIn(repo)) continue;
       warnings.push(
-        `${ticket.displayId} runs its e2e against ${repo}, which has no ${COMPOSE_PATH} on its default branch or on ${SETUP_BRANCH}, and no ticket here in ${repo} adds it: add one (see "Integration tickets" in docs/agents/issue-tracker.md)`,
+        `${ticket.displayId} runs its e2e against ${repo}, which has no ${COMPOSE_PATH} on its default branch or on ${SETUP_BRANCH}, and no ticket here in ${repo} adds it: add one (see "Integration tickets" in ${TRACKER_DOC_PATH})`,
       );
     }
   }

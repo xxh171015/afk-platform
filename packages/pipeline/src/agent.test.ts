@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SKILLS_SHA, type Stage } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { afterEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import {
@@ -44,7 +45,6 @@ import {
 import { renderContext } from "./context.ts";
 import { git, gitOut } from "./exec.ts";
 import { bundleFor } from "./fixtures.ts";
-import { SANDBOX_SKILLS_DIR } from "./sandcastle.ts";
 import { FakeAgentRunner, type FakeAgentStep } from "./testing/fakes.ts";
 import { makeRepo, type TestRepo } from "./testing/repo.ts";
 
@@ -1253,7 +1253,7 @@ describe("the prompts", () => {
 
   it("has afk-setup write how to run a single test file into AGENTS.md", () => {
     const skill = readFileSync(
-      join(PROMPT_DIR, "../../../skills/afk-setup/SKILL.md"),
+      join(PROMPT_DIR, "../../../skills/own/afk-setup/SKILL.md"),
       "utf8",
     );
     expect(skill).toMatch(/AGENTS\.md[\s\S]*how to run a single test file/);
@@ -1261,7 +1261,7 @@ describe("the prompts", () => {
 
   it("has afk-setup list the repo's existing standards documents in AGENTS.md", () => {
     const skill = readFileSync(
-      join(PROMPT_DIR, "../../../skills/afk-setup/SKILL.md"),
+      join(PROMPT_DIR, "../../../skills/own/afk-setup/SKILL.md"),
       "utf8",
     );
     expect(skill).toMatch(
@@ -1273,8 +1273,14 @@ describe("the prompts", () => {
     const overlay = readFileSync(OVERLAY_FILE, "utf8");
     expect(overlaySkillsSha(overlay)).toBe(SKILLS_SHA);
     expect(
-      readFileSync(join(SANDBOX_SKILLS_DIR, "VENDORED.md"), "utf8"),
+      readFileSync(
+        join(PROMPT_DIR, "../../../skills/upstream/VENDORED.md"),
+        "utf8",
+      ),
     ).toContain(SKILLS_SHA);
+    const home = mkdtempSync(join(tmpdir(), "afk-home-"));
+    dirs.push(home);
+    const { dir } = prepareSandboxSkills(home);
     // every skill a prompt points the agent at is in the folder the worker mounts
     const promptsDir = join(OVERLAY_FILE, "..");
     const named = new Set(
@@ -1288,9 +1294,7 @@ describe("the prompts", () => {
     );
     expect([...named].sort()).toEqual(["code-review", "implement", "tdd"]);
     for (const name of named)
-      expect(existsSync(join(SANDBOX_SKILLS_DIR, `${name}/SKILL.md`))).toBe(
-        true,
-      );
+      expect(existsSync(join(dir, `${name}/SKILL.md`))).toBe(true);
     // a different SHA is not read as the overlay's
     expect(overlaySkillsSha(overlay.replace(SKILLS_SHA, "0".repeat(40)))).toBe(
       "0".repeat(40),
@@ -1331,6 +1335,25 @@ describe("the prompts", () => {
     );
     expect(implement).toContain("/home/agent/.cursor/skills/tdd/SKILL.md");
     expect(implement).toMatch(/跳过.*code-review/);
+    expect(implement).toContain("**提交照做**");
+  });
+
+  it("keeps ticket-pipeline and finalize from extra-running implement's in-skill review, and still tells them to commit", () => {
+    for (const stage of [
+      "review-fix",
+      "gate-fix",
+      "merge-fix",
+      "final-fix",
+      "final-tidy",
+      "rework",
+    ] as const) {
+      expect(whole(stage)).not.toContain(
+        "/home/agent/.cursor/skills/implement/SKILL.md",
+      );
+      expect(whole(stage)).toMatch(/提交/);
+    }
+    expect(whole("rework")).toContain("不要重跑审查");
+    expect(readFileSync(PROMPTS.mergeFix, "utf8")).toContain("不读 skill");
   });
 
   it("makes the three tdd fixes read tdd, and leaves merge-fix, integration implement and diagnosis to the overlay", () => {

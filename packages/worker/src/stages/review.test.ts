@@ -9,6 +9,9 @@ import {
   makeRepo,
   type TestRepo,
 } from "@afk/pipeline/testing";
+import { SKILLS_SHA } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
+import { skillFiles } from "@afk/shared/skills-lib";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ClaimedJob } from "../api.ts";
 import { type ExecutorDeps, InfrastructureError } from "../executor.ts";
@@ -321,5 +324,83 @@ describe("recover after an abnormal agent exit", () => {
         slot("spec/s"),
       ),
     ).rejects.toBeInstanceOf(InfrastructureError);
+  });
+});
+
+function finalReviewRepo() {
+  repo = makeRepo({
+    ".sandcastle/gates.yaml": GATES,
+    "src/a.ts": "export const n = 1;\n",
+    "AGENTS.md": "Use named exports.\n",
+  });
+  git(repo.dir, ["checkout", "--quiet", "-b", "spec/s"]);
+  repo.commit({ "src/a.ts": "export const n = 2;\n" }, "spec work");
+  originAndSlot(["spec/s"]);
+}
+
+const passBoth = (ctx: { prompt: string }) => ({
+  output: ctx.prompt.includes("Standards")
+    ? { ...PASS, sources: ["AGENTS.md"] }
+    : PASS,
+});
+
+describe("skills SHA recorded on a finalize Run", () => {
+  it("final-review records the pinned SKILLS_SHA when sandbox skills have no local adaptation", async () => {
+    finalReviewRepo();
+    const { skillsSha } = prepareSandboxSkills(tmp);
+    const outcome = await review(
+      { ...deps(new FakeAgentRunner(slotDir, passBoth)), skillsSha },
+      context(
+        bundleFor({
+          stage: "final-review",
+          ticket: null,
+          agentBranch: "agent/S-12-final",
+          integrationBranch: "spec/s",
+        }),
+      ),
+      repo.dir,
+      slot("spec/s"),
+    );
+    expect(outcome.outcome).toBe("pass");
+    expect(outcome.run).toMatchObject({ skillsSha: SKILLS_SHA });
+    expect(outcome.extraRuns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          run: expect.objectContaining({ skillsSha: SKILLS_SHA }),
+        }),
+      ]),
+    );
+  });
+
+  it("final-review records SKILLS_SHA plus the content hash when a sandbox skill is in local/", async () => {
+    finalReviewRepo();
+    const { skillsSha, hash } = prepareSandboxSkills(tmp, {
+      local: {
+        "code-review/SKILL.md": `${skillFiles("code-review")["SKILL.md"] as string}\n# sandbox overlay\n`,
+      },
+    });
+    const expected = `${SKILLS_SHA}+${hash.slice(0, 8)}`;
+    const outcome = await review(
+      { ...deps(new FakeAgentRunner(slotDir, passBoth)), skillsSha },
+      context(
+        bundleFor({
+          stage: "final-review",
+          ticket: null,
+          agentBranch: "agent/S-12-final",
+          integrationBranch: "spec/s",
+        }),
+      ),
+      repo.dir,
+      slot("spec/s"),
+    );
+    expect(outcome.outcome).toBe("pass");
+    expect(outcome.run).toMatchObject({ skillsSha: expected });
+    expect(outcome.extraRuns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          run: expect.objectContaining({ skillsSha: expected }),
+        }),
+      ]),
+    );
   });
 });

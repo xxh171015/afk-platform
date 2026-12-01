@@ -13,7 +13,9 @@ import {
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { SKILLS_PACKAGE } from "@afk/shared";
-import { excludeLocally } from "./git-exclude.ts";
+import { ATTACHED_SKILLS, skillFiles } from "@afk/shared/skills-lib";
+import { excludeLocally, platformExcludePaths } from "./git-exclude.ts";
+import { OLD_SKILL_NAMES } from "./old-layout.ts";
 import { readSkillsPackage } from "./skills-package-text.ts";
 
 // Where `plat sync` and `plat update` (and afk-setup through them) put afk-setup and the planning skills: in the
@@ -35,10 +37,12 @@ const skillsPackage = () => {
   return carried;
 };
 
-/** The skills of the package plat carries, afk-setup first. */
+/** The skills plat writes into the planning repo, afk-setup first. Old names stay in the package for leave. */
 export function packageSkills(): string[] {
   const names = new Set(
-    Object.keys(skillsPackage()).map((path) => path.split("/")[0] ?? ""),
+    Object.keys(skillsPackage())
+      .map((path) => path.split("/")[0] ?? "")
+      .filter((name) => name.startsWith("afk-")),
   );
   names.delete("afk-setup");
   return ["afk-setup", ...[...names].sort()];
@@ -93,6 +97,11 @@ const sameFiles = (
 
 const linkTarget = (skill: string) => `../../${FILES_DIR}/${skill}`;
 
+/** Whether this repo has afk-setup: that is what counts as "installed here". */
+export function afkSetupInstalled(repo: string): boolean {
+  return copyIn(repo, "afk-setup") !== undefined;
+}
+
 // The files of a copy of `skill` in this repo, wherever an agent finds one (through links too).
 function copyIn(
   repo: string,
@@ -120,6 +129,51 @@ function isFilesDir(repo: string, dir: string): boolean {
   }
 }
 
+function writeFiles(dir: string, wanted: Record<string, string>): void {
+  rmSync(dir, { recursive: true, force: true });
+  for (const [path, text] of Object.entries(wanted)) {
+    const file = join(dir, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+}
+
+function dirTracked(rel: string, trackedFiles: string[]): boolean {
+  const re = new RegExp(
+    `^${rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/|$)`,
+  );
+  return trackedFiles.some((file) => re.test(file));
+}
+
+/** Copies the seven agent-invoked skills into `.afk/skills/<name>/`, unchanged. Drops names the lib no longer takes. */
+export function writeAttachedSkills(
+  repo: string,
+  trackedFiles?: string[],
+): boolean {
+  const tracked = trackedFiles ?? git(repo, ["ls-files", "-z"]).out.split("\0");
+  const rootRel = ".afk/skills";
+  const root = join(repo, rootRel);
+  const wanted = new Set<string>(ATTACHED_SKILLS);
+  let changed = false;
+  if (existsSync(root) && !isLink(root)) {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (wanted.has(entry.name)) continue;
+      rmSync(join(root, entry.name), { recursive: true, force: true });
+      changed = true;
+    }
+  }
+  for (const name of ATTACHED_SKILLS) {
+    const rel = `${rootRel}/${name}`;
+    if (dirTracked(rel, tracked)) continue;
+    const files = skillFiles(name);
+    const dest = join(repo, rel);
+    if (sameFiles(filesIn(dest), files)) continue;
+    writeFiles(dest, files);
+    changed = true;
+  }
+  return changed;
+}
+
 // Writes one skill: its files under .agents/skills, a link from .claude/skills, and from .cursor/skills when an
 // earlier install made one there. True when anything changed.
 function writeSkill(repo: string, skill: string): boolean {
@@ -127,12 +181,7 @@ function writeSkill(repo: string, skill: string): boolean {
   const filesDir = join(repo, FILES_DIR, skill);
   let changed = false;
   if (!sameFiles(filesIn(filesDir), wanted)) {
-    rmSync(filesDir, { recursive: true, force: true });
-    for (const [path, text] of Object.entries(wanted)) {
-      const file = join(filesDir, path);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
-    }
+    writeFiles(filesDir, wanted);
     changed = true;
   }
   for (const dir of LINK_DIRS) {
@@ -194,6 +243,7 @@ function userLockSources(home: string): Record<string, string> {
 
 export interface SkillsInstall {
   home: string;
+  afkHome?: string;
   repo: string | undefined; // the git checkout plat runs in, if any
   // Only bring up skills that are in this repo already (after plat replaced itself, whatever the command and the
   // repo); otherwise write them all (`plat sync`, `plat update`).
@@ -212,10 +262,7 @@ export function installSkills({
     lines.push(
       "skills: this is not a git checkout; run plat sync in the planning repo to put the skills there",
     );
-  } else if (
-    onlyWhereInstalled &&
-    !skills.some((skill) => copyIn(repo, skill) !== undefined)
-  ) {
+  } else if (onlyWhereInstalled && !afkSetupInstalled(repo)) {
     lines.push("skills: none in this repo");
   } else {
     // A copy git tracks, in any agent's skills directory, is the repo's own: plat does not write over it.
@@ -234,6 +281,8 @@ export function installSkills({
       if (before !== undefined && !sameFiles(before, packageSkillFiles(skill)))
         replaced.push(skill);
     }
+    if (writeAttachedSkills(repo, trackedFiles)) changed = true;
+    excludeLocally(repo, platformExcludePaths(repo));
     excludeProjectSkills(repo);
     if (!changed) lines.push("skills: the platform's, up to date in this repo");
     else if (replaced.length === 0)
@@ -250,14 +299,16 @@ export function installSkills({
       );
   }
 
-  // The platform's copies an older plat installed for the user: this repo's come first, so they are only named.
+  // Claude Code loads user-level skills over the repo's: an older user-level afk-setup hides the new one, an older
+  // user-level to-spec hides the native copy in the repo. Names are afk-setup plus the five old names.
   const sources = userLockSources(home);
-  const forUser = skills.filter(
+  const lockNames = ["afk-setup", ...OLD_SKILL_NAMES];
+  const forUser = lockNames.filter(
     (skill) => sources[skill]?.split("#")[0] === SKILLS_PACKAGE,
   );
   if (forUser.length > 0)
     lines.push(
-      `skills: you still have the platform's ${forUser.join(", ")} for you from an older install; the planning repo's copies come first there. To remove them: npx skills@latest remove -g -y ${forUser.join(" ")}`,
+      `skills: you still have the platform's ${forUser.join(", ")} for you from an older install; Claude Code 里用户级的会盖过仓库里的（旧的 afk-setup 盖过新的，旧的 to-spec 盖过仓库里原生的）. To remove them: npx skills@latest remove -g -y ${forUser.join(" ")}`,
     );
   return lines;
 }

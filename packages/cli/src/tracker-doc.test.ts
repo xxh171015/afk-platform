@@ -2,10 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
 import { SKILLS_SHA } from "@afk/shared/skills-sha";
-import { readSkillSnapshot } from "@afk/shared/skills-snapshot";
 import { readTicketFiles } from "@afk/shared/ticket-files";
 import { describe, expect, it } from "vitest";
-import { renderTrackerDoc } from "./tracker-doc.ts";
+import { readTrackerTarget, renderTrackerDoc } from "./tracker-doc.ts";
 
 const repo = (
   name: string,
@@ -44,19 +43,6 @@ describe("renderTrackerDoc", () => {
     expect(first).toContain(`mattpocock/skills@${SKILLS_SHA}`);
   });
 
-  it("opens with the routing table, then the platform part, then the code host part", () => {
-    const doc = renderTrackerDoc(single, "backend");
-    const routing = doc.indexOf("| A skill says");
-    const platform = doc.indexOf("## On the platform (`plat`)");
-    const host = doc.indexOf("## On GitHub");
-    expect(routing).toBeGreaterThan(0);
-    expect(platform).toBeGreaterThan(routing);
-    expect(host).toBeGreaterThan(platform);
-    expect(doc).toMatch(
-      /wayfinder: the map and its tickets\s*\| GitHub\s*\| `gh`/,
-    );
-  });
-
   it("fills in the project and the repo", () => {
     const doc = renderTrackerDoc(single, "backend");
     expect(doc).toContain("plat spec create --project 3");
@@ -64,54 +50,6 @@ describe("renderTrackerDoc", () => {
     expect(doc).not.toContain("{{");
     // a placeholder a formatter split apart is not filled either
     expect(doc).not.toMatch(/\{ \{/);
-  });
-
-  it("puts the GitHub seed template in, byte for byte, for a GitHub repo", () => {
-    const seed = readSkillSnapshot(
-      "setup-matt-pocock-skills/issue-tracker-github.md",
-    );
-    expect(renderTrackerDoc(single, "backend")).toContain(seed);
-  });
-
-  it("takes the host from what the repo is registered as, not from its address", () => {
-    const doc = renderTrackerDoc(
-      {
-        id: 5,
-        name: "shop",
-        repos: [
-          repo("backend", "https://gitlab.com/acme/backend", null, "github"),
-        ],
-      },
-      "backend",
-    );
-    expect(doc).toContain("## On GitHub");
-    expect(doc).not.toContain("## On GitLab");
-  });
-
-  it("puts the GitLab seed template in, and routes to glab, for a GitLab repo", () => {
-    const seed = readSkillSnapshot(
-      "setup-matt-pocock-skills/issue-tracker-gitlab.md",
-    );
-    const doc = renderTrackerDoc(
-      {
-        id: 5,
-        name: "shop",
-        repos: [
-          repo(
-            "backend",
-            "https://git.example.org/acme/backend.git",
-            null,
-            "gitlab",
-          ),
-        ],
-      },
-      "backend",
-    );
-    expect(doc).toContain(seed);
-    expect(doc).toMatch(
-      /wayfinder: the map and its tickets\s*\| GitLab\s*\| `glab`/,
-    );
-    expect(doc).not.toContain("issue-tracker-github");
   });
 
   it("does not put GitHub-only steps in a GitLab project's tracker doc", () => {
@@ -130,13 +68,11 @@ describe("renderTrackerDoc", () => {
       },
       "backend",
     );
-    const platform = doc.slice(0, doc.indexOf("## On GitLab"));
-    expect(platform).not.toContain(".github/");
-    expect(platform).not.toMatch(/`gh`/);
-    expect(platform).not.toMatch(/pull request/i);
-    expect(platform).toMatch(
-      /merge requests treated as requests\s*\|\s*GitLab\s*\|\s*`glab`/,
-    );
+    expect(doc).not.toContain(".github/");
+    expect(doc).not.toMatch(/`gh`/);
+    expect(doc).not.toMatch(/pull request/i);
+    expect(doc).not.toContain("## On GitLab");
+    expect(doc).toContain("merge request");
   });
 
   it("states the four publishing steps and that confirm is not modify parent", () => {
@@ -218,6 +154,85 @@ describe("renderTrackerDoc", () => {
 
   it("rejects a repo the project does not have, naming the ones it has", () => {
     expect(() => renderTrackerDoc(single, "mobile")).toThrow(/backend/);
+  });
+
+  it("platform-only rendering is the platform part plus multi-repo and integration when needed, without routing or host seeds", () => {
+    const one = renderTrackerDoc(single, "backend");
+    expect(one.split("\n")[0]).toMatch(/^<!-- plat tracker-doc /);
+    expect(one).toContain("## On the platform (`plat`)");
+    expect(one).toContain("plat spec create --project 3");
+    expect(one).not.toContain("| A skill says");
+    expect(one).not.toContain("wayfinder: the map");
+    expect(one).not.toContain("## On GitHub");
+    expect(one).not.toContain("Several repos");
+    expect(one).not.toContain("Integration tickets");
+
+    const many = renderTrackerDoc(several, "frontend");
+    expect(many).toContain("### Several repos");
+    expect(many).toContain("### Integration tickets");
+    expect(many).not.toContain("| A skill says");
+    expect(many).not.toContain("## On GitHub");
+  });
+});
+
+describe("readTrackerTarget", () => {
+  const plat = renderTrackerDoc(single, "backend");
+  const github = "# Issue tracker: GitHub\n\nIssues live on GitHub.\n";
+  const files = (entries: Record<string, string>) => async (path: string) => {
+    const text = entries[path];
+    if (text === undefined) throw new Error(`ENOENT ${path}`);
+    return text;
+  };
+
+  it("prefers .afk/issue-tracker.md over the old path", async () => {
+    const target = await readTrackerTarget(
+      files({
+        ".afk/issue-tracker.md": plat,
+        "docs/agents/issue-tracker.md": renderTrackerDoc(
+          { ...single, id: 9 },
+          "backend",
+        ),
+      }),
+    );
+    expect(target).toEqual({
+      project: 3,
+      repo: "backend",
+      path: ".afk/issue-tracker.md",
+    });
+  });
+
+  it("falls back to the old path when .afk/ is missing", async () => {
+    const target = await readTrackerTarget(
+      files({
+        "docs/agents/issue-tracker.md": renderTrackerDoc(single, "backend"),
+      }),
+    );
+    expect(target).toEqual({
+      project: 3,
+      repo: "backend",
+      path: "docs/agents/issue-tracker.md",
+    });
+  });
+
+  it("ignores a GitHub tracker with no plat version line and a missing .afk/ file", async () => {
+    const target = await readTrackerTarget(
+      files({ "docs/agents/issue-tracker.md": github }),
+    );
+    expect(target).toBeNull();
+  });
+
+  it("uses .afk/ when the old path is a GitHub tracker without a plat version line", async () => {
+    const target = await readTrackerTarget(
+      files({
+        ".afk/issue-tracker.md": plat,
+        "docs/agents/issue-tracker.md": github,
+      }),
+    );
+    expect(target).toEqual({
+      project: 3,
+      repo: "backend",
+      path: ".afk/issue-tracker.md",
+    });
   });
 });
 

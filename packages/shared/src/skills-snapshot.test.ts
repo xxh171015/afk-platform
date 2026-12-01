@@ -1,30 +1,45 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SKILLS_SHA } from "./skills-sha.ts";
 import {
+  ADAPTED,
+  ATTACHED_SKILLS,
   PLANNING_SKILLS,
-  readSkillSnapshot,
   SANDBOX_SKILLS,
-  SNAPSHOT_FILES,
-  snapshotPath,
+  skillFile,
+  TEMPLATE_FILES,
   VENDORED_DIRS,
-} from "./skills-snapshot.ts";
+} from "./skills-lib.ts";
+import { SKILLS_SHA } from "./skills-sha.ts";
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
+const READ_FILES = [
+  "to-spec/SKILL.md",
+  "to-tickets/SKILL.md",
+  "implement/SKILL.md",
+  "tdd/SKILL.md",
+  "code-review/SKILL.md",
+  ...TEMPLATE_FILES,
+];
+
+const diskOf = (file: string): string => {
+  const local = `${repoRoot}skills/local/${file}`;
+  if (existsSync(local)) return readFileSync(local, "utf8");
+  return readFileSync(`${repoRoot}skills/upstream/${file}`, "utf8");
+};
+
 describe("what is copied from mattpocock/skills", () => {
-  // Guard: bumping SKILLS_SHA without running the refresh script (or the other way round) fails `pnpm check`.
+  // Guard: bumping SKILLS_SHA without matching VENDORED.md fails `pnpm check`.
   it.each(VENDORED_DIRS)("%s was copied at the pinned SHA", (dir) => {
     expect(readFileSync(`${repoRoot}${dir}/VENDORED.md`, "utf8")).toContain(
       SKILLS_SHA,
     );
   });
 
-  // Guard: a copy edited by hand, or reformatted by an editor, fails here. Platform rules go in files the platform
-  // owns; a change to a copy comes from upstream through scripts/refresh-skills-snapshot.ts.
+  // Guard: a copy edited by hand, or reformatted by an editor, fails here. Adaptations go in skills/local/.
   it.each(VENDORED_DIRS)("%s holds the files as copied", (dir) => {
     const note = readFileSync(`${repoRoot}${dir}/VENDORED.md`, "utf8");
     const listed = new Map(
@@ -34,7 +49,6 @@ describe("what is copied from mattpocock/skills", () => {
       ]),
     );
     expect(listed.size).toBeGreaterThan(0);
-    // every file under the copied skills (skills/ also holds afk-setup, which is the platform's own)
     const tops = new Set([...listed.keys()].map((path) => path.split("/")[0]));
     const onDisk = (
       readdirSync(`${repoRoot}${dir}`, { recursive: true }) as string[]
@@ -52,10 +66,8 @@ describe("what is copied from mattpocock/skills", () => {
   });
 
   it.each([
-    ...Object.keys(PLANNING_SKILLS).map((name) => `skills/${name}`),
-    ...Object.keys(SANDBOX_SKILLS).map(
-      (name) => `packages/pipeline/skills/${name}`,
-    ),
+    ...Object.keys(PLANNING_SKILLS).map((name) => `skills/upstream/${name}`),
+    ...Object.keys(SANDBOX_SKILLS).map((name) => `skills/upstream/${name}`),
   ])("%s is a whole skill, with the upstream license", (dir) => {
     const name = dir.split("/").at(-1);
     const skill = readFileSync(`${repoRoot}${dir}/SKILL.md`, "utf8");
@@ -65,14 +77,12 @@ describe("what is copied from mattpocock/skills", () => {
     );
   });
 
-  it.each(SNAPSHOT_FILES)("%s is read from where it is kept", (file) => {
-    expect(readSkillSnapshot(file)).toBe(
-      readFileSync(`${repoRoot}${snapshotPath(file)}`, "utf8"),
-    );
+  it.each(READ_FILES)("%s is read from where it is kept", (file) => {
+    expect(skillFile(file)).toBe(diskOf(file));
   });
 
   it("gives back the file as written in the skills repo", () => {
-    const toSpec = readSkillSnapshot("to-spec/SKILL.md");
+    const toSpec = skillFile("to-spec/SKILL.md");
     expect(toSpec.startsWith("---\nname: to-spec\n")).toBe(true);
     expect(toSpec).toContain("## Problem Statement");
   });
@@ -98,4 +108,74 @@ describe("the pinned SHA", () => {
       );
     expect(tracked).toEqual(["packages/shared/src/skills-sha.ts"]);
   });
+});
+
+describe("adaptations", () => {
+  const localRoot = `${repoRoot}skills/local`;
+  const localFiles = existsSync(localRoot)
+    ? (readdirSync(localRoot, { recursive: true }) as string[]).filter((path) =>
+        statSync(`${localRoot}/${path}`).isFile(),
+      )
+    : [];
+
+  it("registers each file under skills/local, and nothing else", () => {
+    expect([...localFiles].sort()).toEqual(Object.keys(ADAPTED).sort());
+  });
+
+  it("has an upstream file at the same path as every adaptation", () => {
+    for (const path of Object.keys(ADAPTED)) {
+      expect(existsSync(`${repoRoot}skills/upstream/${path}`), path).toBe(true);
+    }
+  });
+
+  it("does not keep an adaptation that is identical to upstream", () => {
+    const same = Object.keys(ADAPTED).filter(
+      (path) =>
+        readFileSync(`${repoRoot}skills/local/${path}`, "utf8") ===
+        readFileSync(`${repoRoot}skills/upstream/${path}`, "utf8"),
+    );
+    expect(same).toEqual([]);
+  });
+
+  it("has no unresolved conflict markers", () => {
+    const marked = localFiles.filter((path) =>
+      /^(<<<<<<< |=======|>>>>>>> )/m.test(
+        readFileSync(`${localRoot}/${path}`, "utf8"),
+      ),
+    );
+    expect(marked).toEqual([]);
+  });
+
+  it("keeps old ADRs and Status instead of deleting them", () => {
+    const format = skillFile("domain-modeling/ADR-FORMAT.md");
+    expect(format).toMatch(/\*\*Status\*\*/);
+    expect(format).toMatch(/superseded by/i);
+    expect(format).not.toContain("Also delete any ADR that fails the bar");
+    expect(format).not.toMatch(/delete the old ADR/i);
+  });
+
+  it("prefers the local file over upstream", () => {
+    expect(skillFile("to-spec/SKILL.md")).not.toMatch(
+      /\/setup-matt-pocock-skills/,
+    );
+    expect(skillFile("to-tickets/SKILL.md")).toContain("/afk-setup");
+    expect(
+      readFileSync(`${repoRoot}skills/upstream/to-spec/SKILL.md`, "utf8"),
+    ).toContain("/setup-matt-pocock-skills");
+    expect(
+      readFileSync(`${repoRoot}skills/upstream/to-tickets/SKILL.md`, "utf8"),
+    ).toContain("/setup-matt-pocock-skills");
+  });
+});
+
+describe("attached skills taken for later .afk/skills", () => {
+  it.each(ATTACHED_SKILLS.filter((name) => !(name in PLANNING_SKILLS)))(
+    "upstream/%s is present and is not a planning skill plat installs",
+    (name) => {
+      expect(skillFile(`${name}/SKILL.md`)).toMatch(
+        new RegExp(`^---\\n(?:\\n)?name: ${name}\\n`),
+      );
+      expect(name in PLANNING_SKILLS).toBe(false);
+    },
+  );
 });

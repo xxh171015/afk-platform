@@ -1,15 +1,12 @@
 import { type HostKind, pullPhrase } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
 import { SKILLS_SHA } from "@afk/shared/skills-sha";
-import {
-  readSkillSnapshot,
-  type SnapshotFile,
-} from "@afk/shared/skills-snapshot";
+import { OLD_TRACKER_DOC_PATH, TRACKER_DOC_PATH } from "./init.ts";
 import { readTemplateText } from "./template-text.ts";
 
-// The planning repo's docs/agents/issue-tracker.md, generated per project and repo from the templates under
-// packages/cli/templates/ and the seed template of the repo's code host in the skills snapshot. Pure: it prints, it
-// never writes a file or runs git (docs/specs/m1-platform.md「plat tracker-doc」).
+// The planning repo's tracker doc, generated per project and repo from the templates under
+// packages/cli/templates/. Pure: it prints, it never writes a file or runs git
+// (docs/specs/m1-platform.md「plat tracker-doc」). Only the platform part (plus multi-repo / integration when needed).
 
 export interface TrackerDocProject {
   id: number;
@@ -29,7 +26,6 @@ const HOSTS: Record<
   {
     name: string;
     cli: string;
-    seed: SnapshotFile;
     protectedPath: string;
     protectedExample: string;
   }
@@ -37,14 +33,12 @@ const HOSTS: Record<
   github: {
     name: "GitHub",
     cli: "gh",
-    seed: "setup-matt-pocock-skills/issue-tracker-github.md",
     protectedPath: ".github/**",
     protectedExample: ".github/CODEOWNERS",
   },
   gitlab: {
     name: "GitLab",
     cli: "glab",
-    seed: "setup-matt-pocock-skills/issue-tracker-gitlab.md",
     protectedPath: ".gitlab-ci.yml",
     protectedExample: ".gitlab-ci.yml",
   },
@@ -114,15 +108,38 @@ export function renderTrackerDoc(
     ticketRepos.length > 1 && ticketRepos.some((r) => r.contractPath);
   const parts = [
     `<!-- plat tracker-doc ${PLATFORM_VERSION} skills mattpocock/skills@${SKILLS_SHA} project ${project.id} repo ${repo.name} -->`,
-    fill(template("routing"), values).trim(),
     fill(template("platform"), values).trim(),
     ...(crossRepo ? [fill(template("multi-repo"), values).trim()] : []),
     ...(ticketRepos.length > 1
       ? [fill(template("integration"), values).trim()]
       : []),
-    `## On ${host.name} (\`${host.cli}\`)\n\n${readSkillSnapshot(host.seed).trim()}`,
   ];
   return `${parts.join("\n\n")}\n`;
+}
+
+export type TrackerTarget = {
+  project: number;
+  repo: string;
+  path: string;
+};
+
+const TRACKER_READ_PATHS = [TRACKER_DOC_PATH, OLD_TRACKER_DOC_PATH] as const;
+
+// `.afk/issue-tracker.md`, else the place an older plat put it; only a document with plat's version line counts.
+export async function readTrackerTarget(
+  readFile: (path: string) => Promise<string>,
+): Promise<TrackerTarget | null> {
+  for (const path of TRACKER_READ_PATHS) {
+    let doc: string;
+    try {
+      doc = await readFile(path);
+    } catch {
+      continue;
+    }
+    const target = trackerDocTarget(doc);
+    if (target) return { ...target, path };
+  }
+  return null;
 }
 
 // The project and repo a document was generated for, read from its first line; null when it has no such line.

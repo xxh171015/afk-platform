@@ -1,0 +1,5 @@
+interface:
+  display_name: "AFK Plat"
+  short_description: "Look at, edit, confirm, or unblock platform specs and tickets"
+policy:
+  allow_implicit_invocation: false

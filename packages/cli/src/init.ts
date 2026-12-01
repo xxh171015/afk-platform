@@ -16,7 +16,8 @@ import {
 
 export class InitError extends Error {}
 
-export const TRACKER_DOC_PATH = "docs/agents/issue-tracker.md";
+export const TRACKER_DOC_PATH = ".afk/issue-tracker.md";
+export const OLD_TRACKER_DOC_PATH = "docs/agents/issue-tracker.md";
 export const DEFAULT_PROTECTED_PATHS = [".github/**"];
 export const defaultProtectedPaths = (hostKind: HostKind): string[] =>
   hostKind === "gitlab" ? [".gitlab-ci.yml"] : DEFAULT_PROTECTED_PATHS;

@@ -1,7 +1,14 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
+import { ATTACHED_SKILLS, skillFiles } from "@afk/shared/skills-lib";
 import { describe, expect, it } from "vitest";
+import { OLD_LAYOUT_HINT } from "./old-layout.ts";
 import {
   integrationWarnings,
+  oldLayoutWarnings,
   skillsWarnings,
   trackerDocWarnings,
   unreadyRepos,
@@ -50,13 +57,17 @@ describe("trackerDocWarnings", () => {
     );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("out of date");
-    expect(warnings[0]).toContain("run the afk-setup skill again");
+    expect(warnings[0]).toContain(
+      "follow `.agents/skills/afk-setup/SKILL.md` again",
+    );
+    expect(warnings[0]).not.toContain("plat sync");
   });
 
   it("warns that the repo is not set up when the document does not exist", async () => {
     const warnings = await trackerDocWarnings(files({}), load, 3);
-    expect(warnings[0]).toContain("docs/agents/issue-tracker.md");
-    expect(warnings[0]).toContain("run the afk-setup skill");
+    expect(warnings[0]).toContain(".afk/issue-tracker.md");
+    expect(warnings[0]).toContain("follow `.agents/skills/afk-setup/SKILL.md`");
+    expect(warnings[0]).not.toContain("plat sync");
   });
 
   it("warns when the document has no version line to regenerate it from", async () => {
@@ -65,7 +76,9 @@ describe("trackerDocWarnings", () => {
       load,
       3,
     );
-    expect(warnings[0]).toContain("run the afk-setup skill to replace it");
+    expect(warnings[0]).toContain(".afk/issue-tracker.md");
+    expect(warnings[0]).toContain("follow `.agents/skills/afk-setup/SKILL.md`");
+    expect(warnings[0]).not.toContain("plat sync");
   });
 
   it("warns that it could not compare when the project cannot be read", async () => {
@@ -93,6 +106,12 @@ describe("skillsWarnings", () => {
         packageSkillFiles(skill)["SKILL.md"] as string,
       ]),
     ),
+    ...Object.fromEntries(
+      ATTACHED_SKILLS.map((name) => [
+        `${repo}/.afk/skills/${name}/SKILL.md`,
+        skillFiles(name)["SKILL.md"] as string,
+      ]),
+    ),
     ...over,
   });
 
@@ -109,13 +128,13 @@ describe("skillsWarnings", () => {
     const warnings = await skillsWarnings(
       files(
         platformsIn(".agents/skills", {
-          [`${repo}/.agents/skills/to-tickets/SKILL.md`]: "older",
+          [`${repo}/.agents/skills/afk-to-tickets/SKILL.md`]: "older",
         }),
       ),
       repo,
     );
     expect(warnings).toEqual([
-      "warning: to-tickets in this repo not the version this platform uses: bring them up with plat sync (in the planning repo; a copy git tracks is left as it is: take it out of git first)",
+      "warning: afk-to-tickets in this repo not the version this platform uses: bring them up with plat sync (in the planning repo; a copy git tracks is left as it is: take it out of git first)",
     ]);
   });
 
@@ -131,7 +150,7 @@ describe("skillsWarnings", () => {
   it("warns about each when none is installed, with the command that installs afk-setup", async () => {
     const warnings = await skillsWarnings(files({}), repo);
     expect(warnings).toEqual([
-      "warning: afk-setup, domain-modeling, grill-with-docs, grilling, to-spec, to-tickets not found in this repo: put the platform's skills here with plat sync (in the planning repo)",
+      "warning: afk-setup, afk-grill-with-docs, afk-plat, afk-to-spec, afk-to-tickets, .afk/skills/grilling, .afk/skills/domain-modeling, .afk/skills/prototype, .afk/skills/research, .afk/skills/codebase-design, .afk/skills/diagnosing-bugs, .afk/skills/wizard not found in this repo: put the platform's skills here with plat sync (in the planning repo)",
     ]);
   });
 
@@ -146,16 +165,16 @@ describe("skillsWarnings", () => {
       const warnings = await skillsWarnings(
         files(
           platformsIn(".agents/skills", {
-            [`${repo}/.agents/skills/to-spec/SKILL.md`]: "older",
-            [`${home}/.agents/skills/to-spec/SKILL.md`]: packageSkillFiles(
-              "to-spec",
+            [`${repo}/.agents/skills/afk-to-spec/SKILL.md`]: "older",
+            [`${home}/.agents/skills/afk-to-spec/SKILL.md`]: packageSkillFiles(
+              "afk-to-spec",
             )["SKILL.md"] as string,
           }),
         ),
         repo,
       );
       expect(warnings).toEqual([
-        expect.stringContaining("to-spec in this repo not the version"),
+        expect.stringContaining("afk-to-spec in this repo not the version"),
       ]);
     });
 
@@ -225,7 +244,7 @@ describe("unreadyRepos", () => {
         },
       ]),
     ).toEqual([
-      "backend has no .sandcastle/gates.yaml on its default branch or on afk/setup, so its tickets cannot pass a gate: set it up with the afk-setup skill, then confirm again",
+      "backend has no .sandcastle/gates.yaml on its default branch or on afk/setup, so its tickets cannot pass a gate: follow `.agents/skills/afk-setup/SKILL.md`, then confirm again",
     ]);
   });
 
@@ -300,7 +319,7 @@ describe("integrationWarnings", () => {
 
   it("warns when the environment's repo has no compose file and no ticket here adds one", () => {
     expect(integrationWarnings([ticket], [], withoutCompose)).toEqual([
-      'T-3 runs its e2e against backend, which has no .sandcastle/integration/compose.yaml on its default branch or on afk/setup, and no ticket here in backend adds it: add one (see "Integration tickets" in docs/agents/issue-tracker.md)',
+      'T-3 runs its e2e against backend, which has no .sandcastle/integration/compose.yaml on its default branch or on afk/setup, and no ticket here in backend adds it: add one (see "Integration tickets" in .afk/issue-tracker.md)',
     ]);
   });
 
@@ -332,5 +351,22 @@ describe("integrationWarnings", () => {
         new Map([["backend", { state: "pending" }]]),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("oldLayoutWarnings", () => {
+  it("asks a person to run plat leave then plat sync then plat setup", () => {
+    const dir = mkdtempSync(join(tmpdir(), "afk-old-layout-"));
+    spawnSync("git", ["init", "-b", "main"], { cwd: dir });
+    mkdirSync(join(dir, "docs/agents"), { recursive: true });
+    writeFileSync(
+      join(dir, "docs/agents/issue-tracker.md"),
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo backend -->\nold\n",
+    );
+    try {
+      expect(oldLayoutWarnings(dir)).toEqual([`warning: ${OLD_LAYOUT_HINT}`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -188,6 +188,26 @@ describe("ticketText runs", () => {
     );
     expect(text).toMatch(/ {2}R-2 {2}gate #1 {2}passed {2}1s$/m);
   });
+
+  it("shows the part after + on a skills SHA that records a sandbox adaptation", () => {
+    const text = ticketText(
+      view([
+        {
+          displayId: "R-1",
+          stage: "implement",
+          attempt: 1,
+          result: "done",
+          durationMs: 5000,
+          skillsSha: "5beb35b0123456789abcdef0123456789abcdef0+1a2b3c4d",
+          contractShas: null,
+          refShas: null,
+        },
+      ]),
+    );
+    expect(text).toContain(
+      "  R-1  implement #1  done  5s  skills 5beb35b0+1a2b3c4d",
+    );
+  });
 });
 
 describe("an integration ticket", () => {

@@ -1,24 +1,25 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { PLANNING_SKILLS, skillFiles } from "@afk/shared/skills-lib";
+import { AFK_PREFIX_SKILLS, generateAfkSkills } from "./afk-skills.ts";
 
-// The platform's skills package (skills/: afk-setup and the planning skills), every file by its path under skills/,
-// such as "to-spec/SKILL.md". Files at the top of skills/ (VENDORED.md) are not part of any skill. A module of its own
-// so that the plat the platform hands out (packages/api/src/cli/cli-bundle.ts) carries the files inside it: plat writes
-// the skills from itself, and nothing on the planning machine fetches them from anywhere else.
+// The platform's skills package (afk-setup, the planning skills, generated afk-*, and afk-plat), every file by its
+// path under the skill name, such as "to-spec/SKILL.md". Resolved from the skills lib (local overlaying upstream,
+// plus own/). A module of its own so that the plat the platform hands out (packages/api/src/cli/cli-bundle.ts)
+// carries the files inside it: plat writes the skills from itself, and nothing on the planning machine fetches them
+// from anywhere else.
 export const readSkillsPackage = (): Record<string, string> => {
-  const root = fileURLToPath(new URL("../../../skills", import.meta.url));
   const files: Record<string, string> = {};
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else {
-        const path = relative(root, full);
-        if (path.includes("/")) files[path] = readFileSync(full, "utf8");
-      }
-    }
-  };
-  walk(root);
-  return files;
+  for (const name of [
+    ...Object.keys(PLANNING_SKILLS),
+    "afk-setup",
+    "afk-plat",
+  ]) {
+    for (const [rel, text] of Object.entries(skillFiles(name)))
+      files[`${name}/${rel}`] = text;
+  }
+  const resolved: Record<string, string> = {};
+  for (const name of AFK_PREFIX_SKILLS) {
+    for (const [rel, text] of Object.entries(skillFiles(name)))
+      resolved[`${name}/${rel}`] = text;
+  }
+  return { ...files, ...generateAfkSkills(resolved) };
 };

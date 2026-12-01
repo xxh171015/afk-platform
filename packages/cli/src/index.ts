@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
@@ -38,7 +38,6 @@ import {
   Option,
 } from "commander";
 import { afkHome } from "./afk-home.ts";
-import { planAgentDocs } from "./agent-docs.ts";
 import { inspectContextCheckout } from "./context.ts";
 import { collectDoctorReport, formatDoctorText } from "./doctor.ts";
 import {
@@ -49,7 +48,6 @@ import {
   specText,
   ticketText,
 } from "./format.ts";
-import { isTracked, missingExcludes } from "./git-exclude.ts";
 import {
   codeHostProblems,
   hasRegistrations,
@@ -62,6 +60,8 @@ import {
   TRACKER_DOC_PATH,
   withKnownHostKind,
 } from "./init.ts";
+import { runLeave } from "./leave.ts";
+import { oldLayoutHint } from "./old-layout.ts";
 import {
   dropBackup,
   dropFinishedSpecs,
@@ -71,6 +71,7 @@ import {
 } from "./planning-backup.ts";
 import {
   integrationWarnings,
+  oldLayoutWarnings,
   skillsWarnings,
   trackerDocWarnings,
   unreadyRepos,
@@ -90,7 +91,10 @@ import {
   uncommittedPlanningDocs,
   unresolvedPlanningDocs,
 } from "./planning-docs.ts";
-import { writePlanningFiles } from "./planning-files.ts";
+import {
+  planningFilesWouldChange,
+  writePlanningFiles,
+} from "./planning-files.ts";
 import { rememberApiUrl, rememberedApiUrl } from "./plat-config.ts";
 import {
   fingerprintOf,
@@ -111,7 +115,7 @@ import {
   setupWorktrees,
   stateLine,
 } from "./setup.ts";
-import { installSkills } from "./skills-install.ts";
+import { afkSetupInstalled, installSkills } from "./skills-install.ts";
 import {
   formatSpecRefs,
   lsRemoteSha,
@@ -121,9 +125,9 @@ import {
   siblingGitCheckouts,
 } from "./spec-refs.ts";
 import {
+  readTrackerTarget,
   renderTrackerDoc,
   type TrackerDocProject,
-  trackerDocTarget,
   withRepoReferenceFlags,
 } from "./tracker-doc.ts";
 
@@ -393,7 +397,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         .catch(() => undefined);
       if (latest && latest !== plat) throw new PlatOutdated();
     }
-    if (updatedFrom && top !== "sync") {
+    if (updatedFrom && top !== "sync" && top !== "leave") {
       const lines = await syncMachine(true);
       io.stderr(
         `${[`plat: updated itself to the platform's (${updatedFrom} -> ${PLATFORM_VERSION})`, ...lines].join("\n")}\n`,
@@ -419,19 +423,37 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
 
     // An explicit `plat sync` puts the skills in this repo; after plat replaced itself, whatever the command, only the
     // skills already here are brought up.
-    lines.push(...installSkills({ home, repo, onlyWhereInstalled }));
+    lines.push(
+      ...installSkills({
+        home,
+        afkHome: afkHome(io.env),
+        repo,
+        onlyWhereInstalled,
+      }),
+    );
+    const withOldLayoutHint = (rows: string[]) => {
+      const hint = repo ? oldLayoutHint(repo) : undefined;
+      if (hint) rows.push(hint);
+      return rows;
+    };
+    if (onlyWhereInstalled && repo && !afkSetupInstalled(repo)) {
+      lines.push(
+        "planning files: none here (this is not a planning repo set up with afk-setup)",
+      );
+      return withOldLayoutHint(lines);
+    }
 
     // absolute paths: the repo's top, wherever plat runs
-    const readAbsolute = async (path: string) => readFileSync(path, "utf8");
-    const doc = repo
-      ? await readAbsolute(join(repo, TRACKER_DOC_PATH)).catch(() => null)
+    const target = repo
+      ? await readTrackerTarget(async (path) =>
+          readFileSync(join(repo, path), "utf8"),
+        )
       : null;
-    const target = doc ? trackerDocTarget(doc) : null;
     if (!repo || !target) {
       lines.push(
         "planning files: none here (this is not a planning repo set up with afk-setup)",
       );
-      return lines;
+      return withOldLayoutHint(lines);
     }
     const project = await client.GET("/projects/{projectId}", {
       params: { path: { projectId: target.project } },
@@ -440,7 +462,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       lines.push(
         `planning files: could not load project ${target.project}, so they were left as they are`,
       );
-      return lines;
+      return withOldLayoutHint(lines);
     }
     const written = writePlanningFiles(
       repo,
@@ -465,7 +487,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       lines.push(
         `planning files: git tracks ${written.tracked.join(", ")} here, so the change shows in git status: commit it`,
       );
-    return lines;
+    return withOldLayoutHint(lines);
   };
 
   // The planning docs kept for specs that are merged or cancelled by now go, whatever the command.
@@ -746,10 +768,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
     .action(async (name: string, options) => {
       let projectId: number | undefined = options.project;
       if (projectId === undefined) {
-        const target = await io
-          .readFile(TRACKER_DOC_PATH)
-          .then(trackerDocTarget)
-          .catch(() => null);
+        const target = await readTrackerTarget(io.readFile);
         projectId = target?.project;
       }
       if (projectId === undefined)
@@ -848,10 +867,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
   const planningRepoFromTrackerOrOrigin = async (
     projectId: number,
   ): Promise<string | undefined> => {
-    const target = await io
-      .readFile(TRACKER_DOC_PATH)
-      .then(trackerDocTarget)
-      .catch(() => null);
+    const target = await readTrackerTarget(io.readFile);
     if (target && target.project === projectId) return target.repo;
     const project = await api().GET("/projects/{projectId}", {
       params: { path: { projectId } },
@@ -876,6 +892,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           project,
         )),
         ...(await skillsWarnings(io.readFile, ".")),
+        ...oldLayoutWarnings(io.cwd ?? process.cwd()),
       ];
       for (const warning of warnings) io.stderr(`${warning}\n`);
     } catch {
@@ -1029,6 +1046,23 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
     });
 
   program
+    .command("leave")
+    .description(
+      "remove this machine's copy of the platform files from this repo (skills, tracker doc, seeds, local rules, exclude lines, setup worktrees without their own work); asks first",
+    )
+    .option("-y, --yes", "do not ask before removing")
+    .action(async (options: { yes?: boolean }) => {
+      await runLeave({
+        io,
+        cwd: io.cwd ?? process.cwd(),
+        afkHome: afkHome(io.env),
+        yes: Boolean(options.yes),
+        print,
+        api: api(),
+      });
+    });
+
+  program
     .command("update")
     .description(
       "replace this plat with the platform's, and write the platform's afk-setup and planning skills into this repo (on this machine only)",
@@ -1056,8 +1090,18 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         }
       }
 
+      const top = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+        cwd: io.cwd ?? process.cwd(),
+        encoding: "utf8",
+      });
+      const repo = top.status === 0 ? top.stdout.trim() : undefined;
+      const installed = repo !== undefined && afkSetupInstalled(repo);
       // The skills: the new plat carries the platform's, so it is the one that writes them (`plat sync`).
       if (self && lines[0]?.startsWith("plat: replaced")) {
+        if (!installed) {
+          print({ lines }, lines.join("\n"));
+          return;
+        }
         // the new plat says it updated itself, and what it wrote
         const code = (io.rerun ?? rerunPlat)(self, ["sync"], {
           [UPDATED_FROM]: PLATFORM_VERSION,
@@ -1065,16 +1109,16 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         if (code !== 0) throw new Failure("plat sync failed after the update");
         return;
       }
-      const top = spawnSync("git", ["rev-parse", "--show-toplevel"], {
-        cwd: io.cwd ?? process.cwd(),
-        encoding: "utf8",
-      });
-      lines.push(
-        ...installSkills({
-          home: io.env.HOME ?? homedir(),
-          repo: top.status === 0 ? top.stdout.trim() : undefined,
-        }),
-      );
+      if (installed)
+        lines.push(
+          ...installSkills({
+            home: io.env.HOME ?? homedir(),
+            afkHome: afkHome(io.env),
+            repo,
+          }),
+        );
+      const hint = repo ? oldLayoutHint(repo) : undefined;
+      if (hint) lines.push(hint);
       print({ lines }, lines.join("\n"));
     });
 
@@ -1131,8 +1175,9 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           name,
         };
       });
-      const docPath = join(planning.dir, TRACKER_DOC_PATH);
-      const before = existsSync(docPath) ? readFileSync(docPath, "utf8") : null;
+      const named = await readTrackerTarget(async (path) =>
+        readFileSync(join(planning.dir, path), "utf8"),
+      );
 
       // The project: --project, else the one the tracker doc names, else the one this repo is registered in.
       let found: Awaited<ReturnType<typeof loadProject>>["data"];
@@ -1141,7 +1186,6 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         if (!loaded.data) throw failureFrom(loaded.response, loaded.error);
         found = loaded.data;
       } else {
-        const named = before ? trackerDocTarget(before) : null;
         if (named) found = (await loadProject(named.project)).data;
         if (!found) {
           const { data, response, error } = await client.GET("/projects", {
@@ -1189,22 +1233,14 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         );
         return checked.map((c) => c.line);
       };
-      const agentDocs = planAgentDocs(planning.dir, afkHome(io.env));
-      // what the repo does not track stays on this machine (ADR 0007)
-      const trackerDocTracked = isTracked(planning.dir, TRACKER_DOC_PATH);
-      const localPaths = [
-        ...(trackerDocTracked ? [] : [TRACKER_DOC_PATH]),
-        ...agentDocs.filter((d) => !d.tracked).map((d) => d.path),
-      ];
-      const agentDocsChange =
-        agentDocs.some((d) => d.before !== d.after) ||
-        missingExcludes(planning.dir, localPaths).length > 0;
-      if (!registering && found && !agentDocsChange) {
-        const doc = renderTrackerDoc(
+      if (!registering && found) {
+        const { change } = planningFilesWouldChange(
+          planning.dir,
+          afkHome(io.env),
           await trackerDocProjectOf(found),
           plan.repos[0]?.name as string,
         );
-        if (doc === before) {
+        if (!change) {
           const access = await accessLines(
             found.id,
             plan.repos.map((r) => r.name),
@@ -1284,6 +1320,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       const {
         trackerDoc: state,
         docs: docStates,
+        localPaths,
         tracked: written,
       } = writePlanningFiles(
         planning.dir,
@@ -1313,6 +1350,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         projectId,
         plan.repos.map((r) => r.name),
       );
+      const hint = oldLayoutHint(planning.dir);
       return done(
         {
           project: projectId,
@@ -1321,7 +1359,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           agentDocs: docStates,
           access,
         },
-        [...lines, ...access].join("\n"),
+        [...lines, ...access, ...(hint ? [hint] : [])].join("\n"),
         projectId,
       );
     } catch (e) {
@@ -1420,10 +1458,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
   // its gate there (ADR 0006: it reaches the default branch with the first spec's pull request). A repo whose gate
   // passes loses its worktree; one that fails keeps it and says why. plat doctor ends it.
   const finishSetup = async () => {
-    const doc = await io
-      .readFile(TRACKER_DOC_PATH)
-      .then(trackerDocTarget)
-      .catch(() => null);
+    const doc = await readTrackerTarget(io.readFile);
     if (!doc)
       throw new Failure(
         "run plat setup first, in the planning repo: this checkout has no tracker doc naming its project",
@@ -1529,7 +1564,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       doctor ? formatDoctorText(doctor) : "plat doctor could not run",
       failed.length > 0
         ? "next: fix what failed in the kept worktrees, then plat setup --finish again"
-        : `next: plan with /grill-with-docs in ${io.cwd ?? process.cwd()}, on any branch`,
+        : `next: plan with /afk-grill-with-docs in ${io.cwd ?? process.cwd()}, on any branch`,
     ];
     const report = {
       project: projectId,
@@ -1630,7 +1665,6 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
           missing: missingIn(r.readiness),
           gates: r.readiness?.gates ?? null,
           agentsMd: r.readiness?.agentsMd ?? null,
-          runningUnattended: r.readiness?.runningUnattended ?? null,
           hosting: r.hosting?.line ?? null,
           hostingOk: r.hosting?.ok ?? null,
           leftover: r.leftover ?? null,
@@ -2046,7 +2080,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         // Stray checkout: no docs sent, even when import was clean (no page-confirm precheck).
         if (docs.status === "elsewhere" && docs.checkout) {
           io.stderr(
-            `yellow: ${docs.checkout} is not a repo of this project, so no planning docs were sent; if it should be, set it up with the afk-setup skill\n`,
+            `yellow: ${docs.checkout} is not a repo of this project, so no planning docs were sent; if it should be, follow \`.agents/skills/afk-setup/SKILL.md\`\n`,
           );
         }
         if (planningRepo === null) {
@@ -3223,4 +3257,4 @@ function slugify(title: string): string {
   return slug;
 }
 
-export { renderTrackerDoc } from "./tracker-doc.ts";
+export { readTrackerTarget, renderTrackerDoc } from "./tracker-doc.ts";

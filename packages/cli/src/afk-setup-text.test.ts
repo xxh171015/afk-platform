@@ -1,5 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import {
+  PLANNING_SKILLS,
+  SANDBOX_SKILLS,
+  skillFile,
+  skillFiles,
+} from "@afk/shared/skills-lib";
 import { describe, expect, it } from "vitest";
 import { readAfkSetupSkill } from "./afk-setup-text.ts";
 
@@ -52,22 +58,45 @@ describe("the afk-setup skill", () => {
     expect(skill.slice(report)).toMatch(/plat doctor/);
   });
 
+  it("does not tell the agent to write Running unattended, and still fills the rest of AGENTS.md from the code", () => {
+    const write = section(
+      readAfkSetupSkill(),
+      "## 2. Write what each worktree lacks",
+      "## 3.",
+    );
+    expect(write).not.toMatch(/Running unattended/);
+    expect(write).not.toMatch(/无人值守/);
+    expect(write).not.toContain("AGENTS.md#Running unattended");
+    expect(write).toMatch(/how to run the tests/);
+    expect(write).toMatch(/single test file/);
+    expect(write).toMatch(/CONTRIBUTING\.md/);
+    expect(write).toMatch(/CODING_STANDARDS\.md/);
+  });
+
+  it("points the person at the prefixed planning commands", () => {
+    const intro = readAfkSetupSkill().split("## 1. Prepare")[0] ?? "";
+    expect(intro).toContain("/afk-grill-with-docs");
+    expect(intro).toContain("/afk-to-spec");
+    expect(intro).toContain("/afk-to-tickets");
+    const unprefixed = intro
+      .replaceAll("/afk-grill-with-docs", "")
+      .replaceAll("/afk-to-spec", "")
+      .replaceAll("/afk-to-tickets", "");
+    expect(unprefixed).not.toMatch(/\bgrill-with-docs\b/);
+    expect(unprefixed).not.toMatch(/\bto-spec\b/);
+    expect(unprefixed).not.toMatch(/\bto-tickets\b/);
+  });
+
   it("tells planning skills to run /afk-setup when there is no tracker, not /setup-matt-pocock-skills", () => {
-    const root = fileURLToPath(new URL("../../../skills", import.meta.url));
     for (const name of ["to-spec", "to-tickets"]) {
-      const text = readFileSync(`${root}/${name}/SKILL.md`, "utf8");
+      const text = skillFile(`${name}/SKILL.md`);
       expect(text).toContain("/afk-setup");
       expect(text).not.toMatch(/\/setup-matt-pocock-skills/);
     }
   });
 
   it("tells a non-Node repo to change every run: in the gates example", () => {
-    const gates = readFileSync(
-      fileURLToPath(
-        new URL("../../../skills/afk-setup/gates.md", import.meta.url),
-      ),
-      "utf8",
-    );
+    const gates = skillFiles("afk-setup")["gates.md"] as string;
     expect(gates).toMatch(/commands the repo already runs/);
     expect(gates).toMatch(/not Node must change every `run:`/);
     expect(gates).toMatch(/command not found/);
@@ -75,21 +104,16 @@ describe("the afk-setup skill", () => {
 
   it("no longer creates triage labels, and no skill still depends on those GitHub labels", () => {
     expect(readAfkSetupSkill()).not.toMatch(/gh label/);
-    const roots = [
-      fileURLToPath(new URL("../../../skills", import.meta.url)),
-      fileURLToPath(new URL("../../pipeline/skills", import.meta.url)),
+    const names = [
+      ...Object.keys(PLANNING_SKILLS),
+      ...Object.keys(SANDBOX_SKILLS),
+      "afk-setup",
     ];
+    expect(names.length).toBeGreaterThan(0);
     const hits: string[] = [];
-    for (const root of roots) {
-      for (const name of readdirSync(root)) {
-        let text: string;
-        try {
-          text = readFileSync(`${root}/${name}/SKILL.md`, "utf8");
-        } catch {
-          continue;
-        }
-        if (/gh label/.test(text)) hits.push(name);
-      }
+    for (const name of names) {
+      const text = skillFiles(name)["SKILL.md"];
+      if (text !== undefined && /gh label/.test(text)) hits.push(name);
     }
     expect(hits).toEqual([]);
   });

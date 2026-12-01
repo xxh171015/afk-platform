@@ -1,0 +1,108 @@
+import { readSkillsTree } from "./skills-lib-text.ts";
+
+// What the platform takes from mattpocock/skills at SKILLS_SHA. True upstream lives in skills/upstream/; a changed
+// file is in skills/local/ at the same path; platform-owned skills are in skills/own/. Read: local if present, else
+// upstream. The worker writes the four sandbox skills under AFK_HOME/skills/<content-hash> at start.
+
+export const VENDORED_DIRS = ["skills/upstream"] as const;
+
+// Name → path upstream.
+export const PLANNING_SKILLS = {
+  "grill-with-docs": "skills/engineering/grill-with-docs",
+  grilling: "skills/productivity/grilling",
+  "domain-modeling": "skills/engineering/domain-modeling",
+  "to-spec": "skills/engineering/to-spec",
+  "to-tickets": "skills/engineering/to-tickets",
+} as const;
+
+// implement calls tdd, tdd reads codebase-design; the review stages run code-review.
+export const SANDBOX_SKILLS = {
+  implement: "skills/engineering/implement",
+  tdd: "skills/engineering/tdd",
+  "code-review": "skills/engineering/code-review",
+  "codebase-design": "skills/engineering/codebase-design",
+} as const;
+
+// Name → path in mattpocock/skills. Planning + sandbox + attached extras + seed templates.
+export const TAKEN_SKILLS: Record<string, string> = {
+  ...PLANNING_SKILLS,
+  ...SANDBOX_SKILLS,
+  prototype: "skills/engineering/prototype",
+  research: "skills/engineering/research",
+  "diagnosing-bugs": "skills/engineering/diagnosing-bugs",
+  wizard: "skills/engineering/wizard",
+  "setup-matt-pocock-skills": "skills/engineering/setup-matt-pocock-skills",
+};
+
+// Seed templates still used for `.afk/domain.md`.
+export const TEMPLATE_FILES = ["setup-matt-pocock-skills/domain.md"] as const;
+
+// Agent-invoked skills copied into .afk/skills/ (not registered as skills).
+export const ATTACHED_SKILLS = [
+  "grilling",
+  "domain-modeling",
+  "prototype",
+  "research",
+  "codebase-design",
+  "diagnosing-bugs",
+  "wizard",
+] as const;
+
+// Upstream model-invocable skills we do not take, and why. Sync checks every
+// invocable skill under skills/engineering and skills/productivity has a place:
+// ATTACHED_SKILLS, SANDBOX_SKILLS, PLANNING_SKILLS, or here.
+export const NOT_TAKEN: Record<string, string> = {
+  "implement-spec": "the platform pipeline is this skill",
+  pr: "the platform writes the PR description",
+  wayfinder:
+    "needs labels, comments, and child issues the platform does not have",
+  triage: "needs labels, comments, and child issues the platform does not have",
+  "writing-for-agents": "not on the planning main path",
+  handoff: "human-invoked; use the native skill",
+  retro: "human-invoked; use the native skill",
+  "grill-me": "human-invoked; use the native skill",
+  "ask-matt": "human-invoked; use the native skill",
+  "to-questionnaire": "human-invoked; use the native skill",
+  "wait-what": "human-invoked; use the native skill",
+  teach: "human-invoked; use the native skill",
+  "improve-codebase-architecture": "human-invoked; use the native skill",
+};
+
+// Changed files and why. 1:1 with files under skills/local/; tests hold that.
+export const ADAPTED: Record<string, string> = {
+  "grill-with-docs/SKILL.md":
+    "read .afk/planning.md then grilling and domain-modeling by path",
+  "to-spec/SKILL.md":
+    "publish where .afk/issue-tracker.md says; read .afk/ first",
+  "to-tickets/SKILL.md":
+    "publish where .afk/issue-tracker.md says; read .afk/ first; keep ## Parent and only S-<n>",
+  "domain-modeling/ADR-FORMAT.md":
+    "keep old ADRs and Status; say which ADR supersedes; do not delete ADRs that fail the bar",
+};
+
+const filesNamed = (
+  tree: Record<string, string>,
+  skill: string,
+): Record<string, string> => {
+  const prefix = `${skill}/`;
+  const files: Record<string, string> = {};
+  for (const [path, text] of Object.entries(tree))
+    if (path.startsWith(prefix)) files[path.slice(prefix.length)] = text;
+  return files;
+};
+
+/** A skill file: skills/local/ if present, else skills/upstream/, else skills/own/. */
+export function skillFile(path: string): string {
+  const { upstream, local, own } = readSkillsTree();
+  const text = local[path] ?? upstream[path] ?? own[path];
+  if (text === undefined) throw new Error(`no skill file ${path}`);
+  return text;
+}
+
+/** Every file of one skill, local overlaying upstream; own/ for platform-owned skills. */
+export function skillFiles(skill: string): Record<string, string> {
+  const { upstream, local, own } = readSkillsTree();
+  const fromOwn = filesNamed(own, skill);
+  if (Object.keys(fromOwn).length > 0) return fromOwn;
+  return { ...filesNamed(upstream, skill), ...filesNamed(local, skill) };
+}

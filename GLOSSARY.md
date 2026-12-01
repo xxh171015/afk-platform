@@ -25,7 +25,7 @@ _Avoid_: 主仓库、后端仓库（规划仓库不一定是后端）
 _Avoid_: 就绪检查、准入
 
 **Planning docs（规划文档）**：
-规划仓库里这次规划改的文件，在 confirm 时由人选定交给平台：通常是术语表、ADR、设计文档和 spec 设计稿，不限路径和类型。本机专用的规划文件（tracker 文档、`docs/agents/`、本机规则文件）不在其中。规划时的改动不由人提交，跟着这个 Spec 的代码一起进 PR。
+规划仓库里这次规划改的文件，在 confirm 时由人选定交给平台：通常是术语表、ADR、设计文档和 spec 设计稿，不限路径和类型。本机专用的规划文件（`.afk/`）不在其中。规划时的改动不由人提交，跟着这个 Spec 的代码一起进 PR。
 _Avoid_: 领域文档、设计文档
 
 **Scratch files（过程文件）**：
@@ -114,11 +114,15 @@ _Avoid_: 接口文档、API 定义
 _Avoid_: 契约快照、本地契约
 
 **Tracker doc（tracker 文档）**：
-规划仓库里告诉 matt skills 去哪里、怎么发布内容的文档：Spec 和 Ticket 发布到平台，其余（地图、分诊）留在代码托管上。由平台按项目和仓库生成（第一行写平台版本、skills SHA、项目和仓库），不手改。只放在每台规划机器上那份规划仓库的 checkout 里，不提交、不随接入改动进仓库；执行票时用不到它。仓库里早先已经提交的，照旧留在仓库里。
+规划仓库里告诉 matt skills 去哪里、怎么发布内容的文档：Spec 和 Ticket 发布到平台。路径是 `.afk/issue-tracker.md`。由平台按项目和仓库生成（第一行写平台版本、skills SHA、项目和仓库），不手改。只放在每台规划机器上那份规划仓库的 checkout 里，不提交、不随接入改动进仓库；执行票时用不到它。
 _Avoid_: tracker 配置、issue-tracker 模板
 
 **Skills SHA（skills SHA）**：
-平台固定使用的 [mattpocock/skills](https://github.com/mattpocock/skills) commit；worker 只挂这个提交上的 `skills/engineering`，Run 记下这个 SHA。常量 `SKILLS_SHA`（`packages/shared/src/skills-sha.ts`）是它唯一的写法，别处只引用；平台依赖的 skill 文件按这个 SHA 存成快照（`packages/shared/skills-snapshot/`）。
+平台固定使用的 [mattpocock/skills](https://github.com/mattpocock/skills) commit，即 `skills/upstream/` 钉住的那次提交。常量 `SKILLS_SHA`（`packages/shared/src/skills-sha.ts`）是它唯一的写法，别处只引用。worker 启动时把沙箱四个 skill 写到 `$AFK_HOME/skills/<内容哈希>/` 再挂载。Run 记下 `SKILLS_SHA`；这四个 skill 有 `local/` 适配时记 `<SKILLS_SHA>+<内容哈希前 8 位>`。
+
+**Adaptation（适配）**：
+平台对某个上游 skill 文件的改动，放在 `skills/local/`，每条写明原因，同步上游时三方合并。
+_Avoid_: fork、patch
 
 ## 执行
 

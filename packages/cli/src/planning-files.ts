@@ -1,13 +1,26 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { planAgentDocs } from "./agent-docs.ts";
-import { excludeLocally, isTracked } from "./git-exclude.ts";
+import { skillFile } from "@afk/shared/skills-lib";
+import {
+  AFK_DOMAIN_PATH,
+  AFK_PLANNING_PATH,
+  afkPlanningMarkdown,
+  DOMAIN_PATH,
+} from "./agent-docs.ts";
+import {
+  excludeLocally,
+  isTracked,
+  missingExcludes,
+  platformExcludePaths,
+} from "./git-exclude.ts";
 import { TRACKER_DOC_PATH } from "./init.ts";
+import { writeAttachedSkills } from "./skills-install.ts";
 import { renderTrackerDoc, type TrackerDocProject } from "./tracker-doc.ts";
 
-// The files plat writes into the planning repo for the planning skills: the tracker doc and the agent docs
-// (agent-docs.ts). `plat init` writes them when it sets a repo up, `plat sync` whenever the platform's change. What the
-// repo does not track stays on this machine (ADR 0007).
+// The files plat writes into the planning repo: `.afk/` (tracker, planning conventions, domain seed when the repo
+// has no `docs/agents/domain.md`) and attached skills. `plat init` writes them when it sets a repo up, `plat sync`
+// whenever the platform's change. What the repo does not track stays on this machine (ADR 0007). Old-layout paths
+// are left alone; a person runs `plat leave` then `plat sync` then `plat setup` to drop them.
 
 export type FileState = "new" | "updated" | "unchanged";
 
@@ -16,6 +29,14 @@ export interface PlanningFilesWritten {
   docs: Record<string, FileState>; // the agent docs, by path
   localPaths: string[]; // in .git/info/exclude
   tracked: string[]; // changed files the repo tracks: the person commits them
+}
+
+interface PlannedFile {
+  path: string;
+  before: string | null;
+  after: string;
+  tracked: boolean;
+  skipWrite: boolean;
 }
 
 const stateOf = (before: string | null, after: string): FileState =>
@@ -29,36 +50,97 @@ const read = (path: string): string | null => {
   }
 };
 
+const isAfkPath = (path: string) => path === ".afk" || path.startsWith(".afk/");
+
+function planWrites(
+  dir: string,
+  afkHome: string,
+  project: TrackerDocProject,
+  repoName: string,
+): { files: PlannedFile[]; localPaths: string[] } {
+  const platformDoc = renderTrackerDoc(project, repoName);
+
+  const files: PlannedFile[] = [
+    {
+      path: TRACKER_DOC_PATH,
+      before: read(join(dir, TRACKER_DOC_PATH)),
+      after: platformDoc,
+      tracked: isTracked(dir, TRACKER_DOC_PATH),
+      skipWrite: false,
+    },
+    {
+      path: AFK_PLANNING_PATH,
+      before: read(join(dir, AFK_PLANNING_PATH)),
+      after: afkPlanningMarkdown(afkHome),
+      tracked: isTracked(dir, AFK_PLANNING_PATH),
+      skipWrite: false,
+    },
+  ];
+  if (!existsSync(join(dir, DOMAIN_PATH))) {
+    files.push({
+      path: AFK_DOMAIN_PATH,
+      before: read(join(dir, AFK_DOMAIN_PATH)),
+      after: skillFile("setup-matt-pocock-skills/domain.md"),
+      tracked: isTracked(dir, AFK_DOMAIN_PATH),
+      skipWrite: false,
+    });
+  }
+  for (const file of files) {
+    if (file.tracked && isAfkPath(file.path)) file.skipWrite = true;
+  }
+
+  const localPaths = [...platformExcludePaths(dir)];
+  return { files, localPaths };
+}
+
+export function planningFilesWouldChange(
+  dir: string,
+  afkHome: string,
+  project: TrackerDocProject,
+  repoName: string,
+): { change: boolean; localPaths: string[] } {
+  const { files, localPaths } = planWrites(dir, afkHome, project, repoName);
+  const change =
+    files.some(
+      (file) =>
+        !file.skipWrite && stateOf(file.before, file.after) !== "unchanged",
+    ) || missingExcludes(dir, localPaths).length > 0;
+  return { change, localPaths };
+}
+
 export function writePlanningFiles(
   dir: string,
   afkHome: string,
   project: TrackerDocProject,
   repoName: string,
 ): PlanningFilesWritten {
-  const agentDocs = planAgentDocs(dir, afkHome);
-  const trackerDocTracked = isTracked(dir, TRACKER_DOC_PATH);
-  const localPaths = [
-    ...(trackerDocTracked ? [] : [TRACKER_DOC_PATH]),
-    ...agentDocs.filter((d) => !d.tracked).map((d) => d.path),
-  ];
+  const { files, localPaths } = planWrites(dir, afkHome, project, repoName);
   const tracked: string[] = [];
-  const write = (path: string, text: string, isTracked: boolean) => {
+  const write = (path: string, text: string, fileTracked: boolean) => {
     const target = join(dir, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, text);
-    if (isTracked) tracked.push(path);
+    if (fileTracked) tracked.push(path);
   };
 
-  const doc = renderTrackerDoc(project, repoName);
-  const trackerDoc = stateOf(read(join(dir, TRACKER_DOC_PATH)), doc);
-  if (trackerDoc !== "unchanged")
-    write(TRACKER_DOC_PATH, doc, trackerDocTracked);
   const docs: Record<string, FileState> = {};
-  for (const agentDoc of agentDocs) {
-    docs[agentDoc.path] = stateOf(agentDoc.before, agentDoc.after);
-    if (docs[agentDoc.path] !== "unchanged")
-      write(agentDoc.path, agentDoc.after, agentDoc.tracked);
+  let trackerDoc: FileState = "unchanged";
+  for (const file of files) {
+    const state = file.skipWrite
+      ? "unchanged"
+      : stateOf(file.before, file.after);
+    if (file.path === TRACKER_DOC_PATH) trackerDoc = state;
+    else docs[file.path] = state;
+    if (state === "unchanged") continue;
+    write(file.path, file.after, file.tracked && !isAfkPath(file.path));
   }
+  const attachedBefore = existsSync(join(dir, ".afk/skills"));
+  const attachedChanged = writeAttachedSkills(dir);
+  docs[".afk/skills"] = attachedChanged
+    ? attachedBefore
+      ? "updated"
+      : "new"
+    : "unchanged";
   excludeLocally(dir, localPaths);
   return { trackerDoc, docs, localPaths, tracked };
 }

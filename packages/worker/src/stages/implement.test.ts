@@ -24,6 +24,9 @@ import {
   makeRepo,
   type TestRepo,
 } from "@afk/pipeline/testing";
+import { SKILLS_SHA } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
+import { skillFiles } from "@afk/shared/skills-lib";
 import { afterEach, describe, expect, it } from "vitest";
 import type { TicketAlign } from "../align-ticket-branch.ts";
 import type { ClaimedJob } from "../api.ts";
@@ -1755,4 +1758,60 @@ describe("salvage when an agent job fails", () => {
       ).toBe(true);
     },
   );
+});
+
+describe("skills SHA recorded on a ticket-pipeline Run", () => {
+  it("implement records the pinned SKILLS_SHA when sandbox skills have no local adaptation", async () => {
+    const remoteTip = ticketRemote();
+    const { skillsSha } = prepareSandboxSkills(tmp);
+    const runner = new FakeAgentRunner(slotDir, () => ({
+      files: { "src/a.ts": "export {};\n" },
+      output: DONE,
+    }));
+    const outcome = await agentChange(
+      { ...deps(runner), skillsSha },
+      context(
+        bundleFor({
+          stage: "implement",
+          agentBranch: "agent/T-123",
+          integrationBranch: "spec/s",
+        }),
+      ),
+      repo.dir,
+      slot("agent/T-123"),
+      { expectedOld: remoteTip, remoteTip },
+    );
+    expect(outcome.outcome).toBe("done");
+    expect(outcome.run).toMatchObject({ skillsSha: SKILLS_SHA });
+  });
+
+  it("implement records SKILLS_SHA plus the content hash when a sandbox skill is in local/", async () => {
+    const remoteTip = ticketRemote();
+    const { skillsSha, hash } = prepareSandboxSkills(tmp, {
+      local: {
+        "tdd/SKILL.md": `${skillFiles("tdd")["SKILL.md"] as string}\n# sandbox overlay\n`,
+      },
+    });
+    const runner = new FakeAgentRunner(slotDir, () => ({
+      files: { "src/a.ts": "export {};\n" },
+      output: DONE,
+    }));
+    const outcome = await agentChange(
+      { ...deps(runner), skillsSha },
+      context(
+        bundleFor({
+          stage: "implement",
+          agentBranch: "agent/T-123",
+          integrationBranch: "spec/s",
+        }),
+      ),
+      repo.dir,
+      slot("agent/T-123"),
+      { expectedOld: remoteTip, remoteTip },
+    );
+    expect(outcome.outcome).toBe("done");
+    expect(outcome.run).toMatchObject({
+      skillsSha: `${SKILLS_SHA}+${hash.slice(0, 8)}`,
+    });
+  });
 });

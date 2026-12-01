@@ -1,16 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  gitOrThrow,
-  SANDBOX_SKILLS_DIR,
-  SandcastleGateSandbox,
-} from "@afk/pipeline";
+import { gitOrThrow, SandcastleGateSandbox } from "@afk/pipeline";
 import {
   FakeGateSandbox,
   makeRepo,
   type TestRepo,
 } from "@afk/pipeline/testing";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { afterEach, describe, expect, it } from "vitest";
 import { runReadinessGate } from "./readiness.ts";
 import { RepoStore } from "./repos.ts";
@@ -141,6 +138,9 @@ describe("checking a repo's gate on a branch", () => {
     });
     const root = mkdtempSync(join(tmpdir(), "afk-readiness-"));
     cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+    const home = mkdtempSync(join(tmpdir(), "afk-home-"));
+    cleanups.push(() => rmSync(home, { recursive: true, force: true }));
+    const { dir: skillsMount, hash } = prepareSandboxSkills(home);
     const calls: string[][] = [];
     const logDir = mkdtempSync(join(tmpdir(), "afk-sandbox-log-"));
     cleanups.push(() => rmSync(logDir, { recursive: true, force: true }));
@@ -152,7 +152,7 @@ describe("checking a repo's gate on a branch", () => {
             cwd: dir,
             image: "sandcastle:afk-platform",
             model: "m",
-            skillsMount: SANDBOX_SKILLS_DIR,
+            skillsMount,
             cursorApiKey: "k",
             logDir,
             docker: (args) => {
@@ -180,5 +180,11 @@ describe("checking a repo's gate on a branch", () => {
     expect(run).toEqual(expect.arrayContaining(["--cpus", "2"]));
     expect(run).toEqual(expect.arrayContaining(["--shm-size", "1g"]));
     expect(run).toEqual(expect.arrayContaining(["--label", "afk.kind=gate"]));
+    expect(skillsMount).toBe(join(home, "skills", hash.slice(0, 16)));
+    expect(run).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(`${skillsMount}:/home/agent/.cursor/skills:ro`),
+      ]),
+    );
   });
 });

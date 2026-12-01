@@ -1,0 +1,5 @@
+interface:
+  display_name: "AFK Setup"
+  short_description: "Set a project's repos up for the AFK platform"
+policy:
+  allow_implicit_invocation: false

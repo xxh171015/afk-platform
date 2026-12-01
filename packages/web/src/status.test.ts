@@ -28,4 +28,10 @@ describe("status labels", () => {
       "0123456",
     );
   });
+
+  it("keeps the part after + when a skills SHA records a sandbox adaptation", () => {
+    expect(shortSha("5beb35b0123456789abcdef0123456789abcdef0+1a2b3c4d")).toBe(
+      "5beb35b+1a2b3c4d",
+    );
+  });
 });

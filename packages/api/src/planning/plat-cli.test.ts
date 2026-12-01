@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { type Io, run } from "@afk/cli";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readSkillsPackage } from "../../../cli/src/skills-package-text.ts";
 import {
   createMigratedTestDatabase,
   type TestDatabase,
@@ -46,7 +46,7 @@ afterEach(async () => {
   await rm(logDir, { recursive: true, force: true });
 });
 
-const SKILLS = fileURLToPath(new URL("../../../../skills", import.meta.url));
+const PACKAGE = readSkillsPackage();
 
 // The tracker doc a developer who ran `plat tracker-doc` for the project's first repo would have committed, so that
 // these tests see no tracker doc warning on stderr.
@@ -85,7 +85,8 @@ async function plat(...args: string[]) {
         return await committedTrackerDoc(api.url);
       // the platform's skills, as plat sync puts them in the planning repo
       const skill = /^\.\/\.agents\/skills\/(.+)$/.exec(path);
-      if (skill?.[1]) return readFileSync(join(SKILLS, skill[1]), "utf8");
+      if (skill?.[1] && PACKAGE[skill[1]] !== undefined)
+        return PACKAGE[skill[1]] as string;
       const content = files[path];
       if (content === undefined) throw new Error(`ENOENT ${path}`);
       return content;
@@ -424,7 +425,7 @@ describe("plat", () => {
 
     expect(imported.code).not.toBe(0);
     expect(imported.stderr).toContain(
-      "repo web does not belong to the project (its repos: backend, frontend); if it is another repo, set it up with the afk-setup skill (its checkout is a workspace folder), then import again",
+      "repo web does not belong to the project (its repos: backend, frontend); if it is another repo, follow `.agents/skills/afk-setup/SKILL.md` (its checkout is a workspace folder), then import again",
     );
   });
 
