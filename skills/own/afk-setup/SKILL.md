@@ -1,6 +1,7 @@
 ---
 name: afk-setup
-description: Set a project's repos up for the AFK platform, or bring that setup up to date. Use when a repo is not on the platform yet, including mid-planning when plat says a ticket's repo does not belong to the project; when plat says to run the afk-setup skill; or after the platform was upgraded.
+description: "[AFK] Set a project's repos up for the AFK platform, or bring that setup up to date. Use when a repo is not on the platform yet, including mid-planning when plat says a ticket's repo does not belong to the project; when plat says this repo is not set up; or after the platform was upgraded."
+disable-model-invocation: true
 ---
 
 # AFK setup
@@ -45,4 +46,4 @@ For each repo that did not pass, in this order:
 
 ## 4. Report
 
-Relay `--finish`'s report: per repo, whether `afk/setup` was pushed, the gate check, 托管 (with the fix and who to ask when it is not fine), and where the worktree of a repo that did not pass is kept; plat doctor's lines; and which repo is the planning repo. Then the next step: plan with `/grill-with-docs` in the person's own checkout of the planning repo, on any branch. Called mid-planning, the report is one line: the repo and its gate check.
+Relay `--finish`'s report: per repo, whether `afk/setup` was pushed, the gate check, 托管 (with the fix and who to ask when it is not fine), and where the worktree of a repo that did not pass is kept; plat doctor's lines; and which repo is the planning repo. Then the next step: plan with `/afk-grill-with-docs` in the person's own checkout of the planning repo, on any branch. Called mid-planning, the report is one line: the repo and its gate check.

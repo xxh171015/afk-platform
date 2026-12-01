@@ -18,8 +18,18 @@ describe("the skills package plat writes", () => {
       .filter((path) => path.includes("/") && !path.endsWith("VENDORED.md"))
       .map((path) => path.slice("skills/".length));
     const pkg = readSkillsPackage();
-    expect(Object.keys(pkg).sort()).toEqual([...listed].sort());
-    for (const path of listed)
+    for (const path of listed) {
+      if (path.startsWith("afk-setup/")) continue;
+      if (
+        path === "grill-with-docs/SKILL.md" ||
+        path === "to-spec/SKILL.md" ||
+        path === "to-tickets/SKILL.md"
+      )
+        continue;
       expect(pkg[path], path).toBe(git("show", `${BEFORE}:skills/${path}`));
+    }
+    const extra = Object.keys(pkg).filter((path) => !listed.includes(path));
+    expect(extra.length).toBeGreaterThan(0);
+    expect(extra.every((path) => path.startsWith("afk-"))).toBe(true);
   });
 });

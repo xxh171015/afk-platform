@@ -20,7 +20,7 @@ type ReadFile = (path: string) => Promise<string>;
 
 // Setting a repo up, and bringing its tracker doc up to date, is the afk-setup skill's job (skills/afk-setup). The
 // planning agent reads these warnings and runs it itself: the person types nothing.
-const SETUP = "run the afk-setup skill";
+const SETUP = "follow `.agents/skills/afk-setup/SKILL.md`";
 
 /**
  * Warnings about the planning repo's tracker doc: it is compared whole with what `plat tracker-doc` prints now, so a
@@ -151,7 +151,7 @@ export function unreadyRepos(
     }
     if (repo.access?.files?.gates === false)
       lines.push(
-        `${repo.name} has no ${GATES_PATH} on its default branch or on ${SETUP_BRANCH}, so its tickets cannot pass a gate: set it up with the afk-setup skill, then confirm again`,
+        `${repo.name} has no ${GATES_PATH} on its default branch or on ${SETUP_BRANCH}, so its tickets cannot pass a gate: follow \`.agents/skills/afk-setup/SKILL.md\`, then confirm again`,
       );
     return lines;
   });

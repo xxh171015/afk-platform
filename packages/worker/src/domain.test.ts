@@ -290,7 +290,7 @@ describe("cutIntegrationBranch", () => {
       frontend.commit({ "AGENTS.md": "# someone else\n" }, "on main");
 
       await expect(cut(frontend)).rejects.toThrow(
-        "afk/setup in frontend no longer merges into main (AGENTS.md): run the afk-setup skill again",
+        "afk/setup in frontend no longer merges into main (AGENTS.md): /afk-setup again",
       );
       expect(
         gitOrThrow(frontend.dir, ["branch", "--list", "spec/1/order-export"]),

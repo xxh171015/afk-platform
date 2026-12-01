@@ -42,7 +42,7 @@ export const TEMPLATE_FILES = [
   "setup-matt-pocock-skills/triage-labels.md",
 ] as const;
 
-// Agent-invoked skills later copied into .afk/skills/ (not installed on the planning machine in this ticket).
+// Agent-invoked skills copied into .afk/skills/ (not registered as skills).
 export const ATTACHED_SKILLS = [
   "grilling",
   "domain-modeling",
@@ -75,10 +75,12 @@ export const NOT_TAKEN: Record<string, string> = {
 
 // Changed files and why. 1:1 with files under skills/local/; tests hold that.
 export const ADAPTED: Record<string, string> = {
+  "grill-with-docs/SKILL.md":
+    "read .afk/planning.md then grilling and domain-modeling by path",
   "to-spec/SKILL.md":
-    "planning machines run /afk-setup, not /setup-matt-pocock-skills",
+    "publish where .afk/issue-tracker.md says; read .afk/ first",
   "to-tickets/SKILL.md":
-    "planning machines run /afk-setup, not /setup-matt-pocock-skills",
+    "publish where .afk/issue-tracker.md says; read .afk/ first",
 };
 
 const filesNamed = (

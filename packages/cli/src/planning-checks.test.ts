@@ -50,13 +50,15 @@ describe("trackerDocWarnings", () => {
     );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("out of date");
-    expect(warnings[0]).toContain("run the afk-setup skill again");
+    expect(warnings[0]).toContain(
+      "follow `.agents/skills/afk-setup/SKILL.md` again",
+    );
   });
 
   it("warns that the repo is not set up when the document does not exist", async () => {
     const warnings = await trackerDocWarnings(files({}), load, 3);
     expect(warnings[0]).toContain(".afk/issue-tracker.md");
-    expect(warnings[0]).toContain("run the afk-setup skill");
+    expect(warnings[0]).toContain("follow `.agents/skills/afk-setup/SKILL.md`");
   });
 
   it("warns when the document has no version line to regenerate it from", async () => {
@@ -66,7 +68,7 @@ describe("trackerDocWarnings", () => {
       3,
     );
     expect(warnings[0]).toContain(".afk/issue-tracker.md");
-    expect(warnings[0]).toContain("run the afk-setup skill");
+    expect(warnings[0]).toContain("follow `.agents/skills/afk-setup/SKILL.md`");
   });
 
   it("warns that it could not compare when the project cannot be read", async () => {
@@ -132,7 +134,7 @@ describe("skillsWarnings", () => {
   it("warns about each when none is installed, with the command that installs afk-setup", async () => {
     const warnings = await skillsWarnings(files({}), repo);
     expect(warnings).toEqual([
-      "warning: afk-setup, domain-modeling, grill-with-docs, grilling, to-spec, to-tickets not found in this repo: put the platform's skills here with plat sync (in the planning repo)",
+      "warning: afk-setup, afk-grill-with-docs, afk-plat, afk-to-spec, afk-to-tickets, domain-modeling, grill-with-docs, grilling, to-spec, to-tickets not found in this repo: put the platform's skills here with plat sync (in the planning repo)",
     ]);
   });
 
@@ -226,7 +228,7 @@ describe("unreadyRepos", () => {
         },
       ]),
     ).toEqual([
-      "backend has no .sandcastle/gates.yaml on its default branch or on afk/setup, so its tickets cannot pass a gate: set it up with the afk-setup skill, then confirm again",
+      "backend has no .sandcastle/gates.yaml on its default branch or on afk/setup, so its tickets cannot pass a gate: follow `.agents/skills/afk-setup/SKILL.md`, then confirm again",
     ]);
   });
 

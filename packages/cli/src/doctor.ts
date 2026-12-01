@@ -20,7 +20,7 @@ import { readTrackerTarget, type TrackerDocProject } from "./tracker-doc.ts";
 
 const GATES_PATH = ".sandcastle/gates.yaml";
 const AGENTS_MD = "AGENTS.md";
-const SETUP = "run the afk-setup skill";
+const SETUP = "/afk-setup";
 const NODE_MAJOR_MIN = 20;
 
 export interface DoctorInput {

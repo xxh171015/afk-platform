@@ -358,4 +358,37 @@ export const UPSTREAM_QUOTES: UpstreamQuote[] = [
       text: '(a skill\'s "fetch the relevant ticket")',
     },
   },
+  {
+    file: "prototype/SKILL.md",
+    quote: "Locate the prototype code close to where it will actually be used",
+    rule: {
+      path: "packages/cli/src/agent-docs.ts",
+      text: "原型和调研放临时 worktree，不要写在这个 checkout 里；派子 agent 去做时，把临时 worktree、不提交这几条写进给它的任务",
+    },
+  },
+  {
+    file: "research/SKILL.md",
+    quote: "Save it where the repo already keeps such notes",
+    rule: {
+      path: "packages/cli/src/agent-docs.ts",
+      text: "原型和调研放临时 worktree，不要写在这个 checkout 里；派子 agent 去做时，把临时 worktree、不提交这几条写进给它的任务",
+    },
+  },
+  {
+    file: "prototype/SKILL.md",
+    quote: "leave a context pointer to that branch on the implementation issue",
+    rule: {
+      path: "packages/cli/src/agent-docs.ts",
+      text: "prototype 要在 issue 上留的指针，改成写进 spec 或票正文",
+    },
+  },
+  {
+    file: "wizard/SKILL.md",
+    quote:
+      "Commit it only when the user wants a repeatable setup path that should live in the repo",
+    rule: {
+      path: "packages/cli/src/agent-docs.ts",
+      text: "wizard 写出的脚本按规划改的文件处理，不提交",
+    },
+  },
 ];

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GLOSSARY_MAP_PATH } from "@afk/shared";
-import { skillFile } from "@afk/shared/skills-lib";
+import { ATTACHED_SKILLS, skillFile, skillFiles } from "@afk/shared/skills-lib";
 import { isTracked } from "./git-exclude.ts";
 import { OLD_TRACKER_DOC_PATH } from "./init.ts";
 
@@ -65,12 +65,58 @@ function planningSection(afkHome: string): string {
   ].join("\n");
 }
 
+function skillDescription(skillMd: string): string {
+  const match = skillMd.match(/^description:\s*(.+)$/m);
+  if (!match) throw new Error("no description");
+  const raw = match[1].trim();
+  if (
+    (raw.startsWith('"') && raw.endsWith('"')) ||
+    (raw.startsWith("'") && raw.endsWith("'"))
+  )
+    return raw.slice(1, -1);
+  return raw;
+}
+
+function attachedSkillsTable(): string {
+  const rows = ATTACHED_SKILLS.map((name) => {
+    const description = skillDescription(
+      skillFiles(name)["SKILL.md"] as string,
+    );
+    return `| ${description} | \`.afk/skills/${name}/SKILL.md\` |`;
+  });
+  return [
+    "## 什么时候读哪个 skill",
+    "",
+    '情况符合 description 时，读这个文件照做。附件里写 `Skill tool with "x"` 且 `.afk/skills/x/` 在时，按路径读它。机器上另装了原生的同名 skill 时，用 `.afk/skills/` 这份。',
+    "",
+    "| description | path |",
+    "| --- | --- |",
+    ...rows,
+    "",
+  ].join("\n");
+}
+
+function platformWinsSection(): string {
+  return [
+    "## 和上游冲突时以这份为准",
+    "",
+    "- 原型和调研放临时 worktree，不要写在这个 checkout 里；派子 agent 去做时，把临时 worktree、不提交这几条写进给它的任务",
+    "- prototype 要在 issue 上留的指针，改成写进 spec 或票正文",
+    "- wizard 写出的脚本按规划改的文件处理，不提交",
+    "",
+  ].join("\n");
+}
+
 /** `.afk/planning.md`: the planning conventions plus this command sequence and where domain docs live. */
 export function afkPlanningMarkdown(afkHome: string): string {
   return [
     planningSection(afkHome).trimEnd(),
     "- 这一套命令的顺序：`/afk-grill-with-docs` → `/afk-to-spec` → `/afk-to-tickets`，不要接到不带前缀的同名命令上。",
     "- 领域文档看 `docs/agents/domain.md`，没有就看 `.afk/domain.md`。",
+    "",
+    attachedSkillsTable().trimEnd(),
+    "",
+    platformWinsSection().trimEnd(),
     "",
   ].join("\n");
 }

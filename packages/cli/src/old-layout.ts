@@ -62,6 +62,7 @@ const HISTORICAL_SKILLS: Record<OldSkillName, readonly string[]> = {
   "grill-with-docs": [
     "185ec7d02d9cf70b671e13063ccc28d6cb5d386a4c50cc9eba90d1428c433e66",
     "9c4ca2b7fd7d6180dec914eb15d430dba35000d83da208e3e80e4c08189fd20c",
+    "dd669a4b612b55040069df259c276736c791a4c159bf411501d195bdff8a8e48",
   ],
   grilling: [
     "0defb04508d58e6c87e4dc8c1720c62578bf45dbb86d2fa5a9baab8a6f68996d",
@@ -73,11 +74,13 @@ const HISTORICAL_SKILLS: Record<OldSkillName, readonly string[]> = {
     "45bcb33893d56d32d760599a706a731e9281e595092740179755608127efdef6",
   ],
   "to-spec": [
+    "145c5be109e8c39fbfc4b2cfdb1a35664ab77840a7f7651e2204f6fd83640ab7",
     "b60416e81bc9aef0fb34df744bd92e9c571181d08d8983b89b319f578225a4c8",
     "b74838ca226279d7c1ed98f7869e6a0288f5a1c952b25bebe386135b8bfc0afc",
     "c926024c7048ddb698fff5afe2b32b31835361089c13e54901bcdd6592b5f3b3",
   ],
   "to-tickets": [
+    "0432d578a8dd6a2b4d8097c2119ab726ef8d28172dc3adde021cfc2087bac529",
     "5de58b330b0de63aa7becbbaf963db0341ca87635ddb7fabe540d871d4a4815b",
     "9cb8f3568e500350043cf29a6d7d4fac3b825f281dd94804dede2bbc5e46a5e2",
     "cf5dc9cdc4a873e9b436dbeb5d54026e86fd6f234414d1064b9ea73f8b9580b5",

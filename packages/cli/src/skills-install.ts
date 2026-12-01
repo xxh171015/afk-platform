@@ -15,7 +15,8 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { SKILLS_PACKAGE } from "@afk/shared";
-import { excludeLocally } from "./git-exclude.ts";
+import { ATTACHED_SKILLS, skillFiles } from "@afk/shared/skills-lib";
+import { excludeLocally, platformExcludePaths } from "./git-exclude.ts";
 import {
   isHistoricalSkill,
   isOldSkillName,
@@ -149,6 +150,42 @@ function writeFiles(dir: string, wanted: Record<string, string>): void {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
+}
+
+function dirTracked(rel: string, trackedFiles: string[]): boolean {
+  const re = new RegExp(
+    `^${rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/|$)`,
+  );
+  return trackedFiles.some((file) => re.test(file));
+}
+
+/** Copies the seven agent-invoked skills into `.afk/skills/<name>/`, unchanged. Drops names the lib no longer takes. */
+export function writeAttachedSkills(
+  repo: string,
+  trackedFiles?: string[],
+): boolean {
+  const tracked = trackedFiles ?? git(repo, ["ls-files", "-z"]).out.split("\0");
+  const rootRel = ".afk/skills";
+  const root = join(repo, rootRel);
+  const wanted = new Set<string>(ATTACHED_SKILLS);
+  let changed = false;
+  if (existsSync(root) && !isLink(root)) {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (wanted.has(entry.name)) continue;
+      rmSync(join(root, entry.name), { recursive: true, force: true });
+      changed = true;
+    }
+  }
+  for (const name of ATTACHED_SKILLS) {
+    const rel = `${rootRel}/${name}`;
+    if (dirTracked(rel, tracked)) continue;
+    const files = skillFiles(name);
+    const dest = join(repo, rel);
+    if (sameFiles(filesIn(dest), files)) continue;
+    writeFiles(dest, files);
+    changed = true;
+  }
+  return changed;
 }
 
 function copyFiles(path: string): Record<string, string> | undefined {
@@ -333,6 +370,8 @@ export function installSkills({
       if (before !== undefined && !sameFiles(before, packageSkillFiles(skill)))
         replaced.push(skill);
     }
+    if (writeAttachedSkills(repo, trackedFiles)) changed = true;
+    excludeLocally(repo, platformExcludePaths(repo));
     excludeProjectSkills(repo);
     if (!changed) lines.push("skills: the platform's, up to date in this repo");
     else if (replaced.length === 0)

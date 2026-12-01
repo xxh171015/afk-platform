@@ -33,7 +33,7 @@ export async function setupBase(
   if (merged.code === 1) {
     const files = [...new Set(rest.filter(Boolean))].sort();
     throw new Error(
-      `${SETUP_BRANCH} in ${repo.name} no longer merges into ${repo.defaultBranch} (${files.join(", ")}): run the afk-setup skill again, it merges ${repo.defaultBranch} into ${SETUP_BRANCH}`,
+      `${SETUP_BRANCH} in ${repo.name} no longer merges into ${repo.defaultBranch} (${files.join(", ")}): /afk-setup again, it merges ${repo.defaultBranch} into ${SETUP_BRANCH}`,
     );
   }
   if (merged.code !== 0 || !tree)

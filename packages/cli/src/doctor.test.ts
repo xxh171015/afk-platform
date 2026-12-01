@@ -97,7 +97,7 @@ describe("plat doctor", () => {
     expect(text).toContain("plat sync");
     expect(text).not.toContain("npx skills");
     expect(text).toMatch(/Tracker doc\s+fail\s+.*\.afk\/issue-tracker.md/s);
-    expect(text).toContain("run the afk-setup skill");
+    expect(text).toContain("/afk-setup");
     expect(text).toMatch(
       /AGENTS.md\s+fail\s+.*not on the default branch or origin\/afk\/setup/s,
     );
