@@ -495,7 +495,7 @@ describe("plat setup --finish", () => {
     expect(result.stdout).toMatch(
       /backend \(planning repo\): afk\/setup pushed \([0-9a-f]+\); gate passed/,
     );
-    expect(result.stdout).toContain("next: plan with /grill-with-docs");
+    expect(result.stdout).toContain("next: plan with /afk-grill-with-docs");
     expect(result.stdout).toContain("托管: the GitHub App is not checked yet");
     expect(existsSync(join(ws.afkHome, "setup"))).toBe(true);
     expect(existsSync(join(ws.afkHome, "setup/backend"))).toBe(false);

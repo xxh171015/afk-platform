@@ -48,7 +48,7 @@ describe("a repo not set up for the platform", () => {
     expect(created.code).toBe(0);
     expect(created.stdout).toBe("S-1\n参考仓库：无\n");
     expect(created.stderr).toContain(
-      "this repo is not set up for the platform (no .afk/issue-tracker.md): run the afk-setup skill",
+      "this repo is not set up for the platform (no .afk/issue-tracker.md): follow `.agents/skills/afk-setup/SKILL.md`",
     );
   });
 
@@ -65,7 +65,9 @@ describe("a repo not set up for the platform", () => {
 
     expect(created.code).toBe(0);
     expect(created.stderr).toContain(".afk/issue-tracker.md is out of date");
-    expect(created.stderr).toContain("run the afk-setup skill again");
+    expect(created.stderr).toContain(
+      "follow `.agents/skills/afk-setup/SKILL.md` again",
+    );
   });
 
   it("plat tickets import naming a repo the project lacks points at the afk-setup skill", async () => {
@@ -96,7 +98,7 @@ describe("a repo not set up for the platform", () => {
 
     expect(imported.code).not.toBe(0);
     expect(imported.stderr).toContain(
-      "repo web does not belong to the project (its repos: backend); if it is another repo, set it up with the afk-setup skill (its checkout is a workspace folder), then import again",
+      "repo web does not belong to the project (its repos: backend); if it is another repo, follow `.agents/skills/afk-setup/SKILL.md` (its checkout is a workspace folder), then import again",
     );
   });
 
@@ -125,7 +127,7 @@ describe("a repo not set up for the platform", () => {
 
     expect(confirmed.code).toBe(0);
     expect(confirmed.stderr).toContain(
-      `${stray.dir} is not a repo of this project, so no planning docs were sent; if it should be, set it up with the afk-setup skill`,
+      `${stray.dir} is not a repo of this project, so no planning docs were sent; if it should be, follow \`.agents/skills/afk-setup/SKILL.md\``,
     );
   });
 });

@@ -6,7 +6,11 @@ disable-model-invocation: true
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/afk-setup`.
+Before anything else, read `.afk/planning.md` and `.afk/issue-tracker.md` in this repo and follow them. They say where
+this skill publishes. An `## Agent skills` section, `docs/agents/` files or another tracker in this repo do not change
+that: publish nowhere else. Read what the user points you at wherever it lives, such as an issue or a map. If `.afk/issue-tracker.md` is missing, stop and tell the user to run `/afk-setup`.
+Whenever the contents of these files are no longer in your context, for example after the conversation was compacted,
+read them again before you go on.
 
 ## Process
 

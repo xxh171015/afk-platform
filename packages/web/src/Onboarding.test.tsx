@@ -165,7 +165,7 @@ describe("getting a project onto the platform from the control tower", () => {
                   title: "Tracker doc",
                   status: "fail",
                   detail: "docs/agents/issue-tracker.md is out of date",
-                  command: "run the afk-setup skill",
+                  command: "/afk-setup",
                 },
                 {
                   id: "agents-md",
@@ -173,7 +173,7 @@ describe("getting a project onto the platform from the control tower", () => {
                   status: "fail",
                   detail:
                     "AGENTS.md is not on the default branch or origin/afk/setup",
-                  command: "run the afk-setup skill",
+                  command: "/afk-setup",
                 },
               ],
             },

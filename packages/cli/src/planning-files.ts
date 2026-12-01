@@ -15,6 +15,7 @@ import {
   platformExcludePaths,
 } from "./git-exclude.ts";
 import { OLD_TRACKER_DOC_PATH, TRACKER_DOC_PATH } from "./init.ts";
+import { writeAttachedSkills } from "./skills-install.ts";
 import {
   renderTrackerDoc,
   type TrackerDocProject,
@@ -190,6 +191,13 @@ export function writePlanningFiles(
     if (state === "unchanged") continue;
     write(file.path, file.after, file.tracked && !isAfkPath(file.path));
   }
+  const attachedBefore = existsSync(join(dir, ".afk/skills"));
+  const attachedChanged = writeAttachedSkills(dir);
+  docs[".afk/skills"] = attachedChanged
+    ? attachedBefore
+      ? "updated"
+      : "new"
+    : "unchanged";
   excludeLocally(dir, localPaths);
   return { trackerDoc, docs, localPaths, tracked };
 }

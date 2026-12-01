@@ -80,6 +80,30 @@ describe("plat leave --yes", () => {
     expect(left.stdout).toContain("plat setup");
   });
 
+  it("deletes afk-* skills, their links, and .afk/skills/", async () => {
+    const backend = await joinedCheckout("afk-gone");
+    expect(
+      existsSync(join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md")),
+    ).toBe(true);
+    expect(existsSync(join(backend.dir, ".claude/skills/afk-to-spec"))).toBe(
+      true,
+    );
+    expect(existsSync(join(backend.dir, ".afk/skills/grilling/SKILL.md"))).toBe(
+      true,
+    );
+
+    const left = await plat(backend.dir, ["leave", "--yes"]);
+
+    expect(left.code).toBe(0);
+    expect(existsSync(join(backend.dir, ".agents/skills/afk-to-spec"))).toBe(
+      false,
+    );
+    expect(existsSync(join(backend.dir, ".claude/skills/afk-to-spec"))).toBe(
+      false,
+    );
+    expect(existsSync(join(backend.dir, ".afk"))).toBe(false);
+  });
+
   it("on a mixed old+new repo deletes .afk/, the new exclude lines, and the old layout", async () => {
     const backend = await joinedCheckout("mixed");
     const exclude = readFileSync(

@@ -425,7 +425,7 @@ describe("plat", () => {
 
     expect(imported.code).not.toBe(0);
     expect(imported.stderr).toContain(
-      "repo web does not belong to the project (its repos: backend, frontend); if it is another repo, set it up with the afk-setup skill (its checkout is a workspace folder), then import again",
+      "repo web does not belong to the project (its repos: backend, frontend); if it is another repo, follow `.agents/skills/afk-setup/SKILL.md` (its checkout is a workspace folder), then import again",
     );
   });
 

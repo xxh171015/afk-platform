@@ -1555,7 +1555,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
       doctor ? formatDoctorText(doctor) : "plat doctor could not run",
       failed.length > 0
         ? "next: fix what failed in the kept worktrees, then plat setup --finish again"
-        : `next: plan with /grill-with-docs in ${io.cwd ?? process.cwd()}, on any branch`,
+        : `next: plan with /afk-grill-with-docs in ${io.cwd ?? process.cwd()}, on any branch`,
     ];
     const report = {
       project: projectId,
@@ -2072,7 +2072,7 @@ export async function run(argv: string[], io: Io = defaultIo): Promise<number> {
         // Stray checkout: no docs sent, even when import was clean (no page-confirm precheck).
         if (docs.status === "elsewhere" && docs.checkout) {
           io.stderr(
-            `yellow: ${docs.checkout} is not a repo of this project, so no planning docs were sent; if it should be, set it up with the afk-setup skill\n`,
+            `yellow: ${docs.checkout} is not a repo of this project, so no planning docs were sent; if it should be, follow \`.agents/skills/afk-setup/SKILL.md\`\n`,
           );
         }
         if (planningRepo === null) {

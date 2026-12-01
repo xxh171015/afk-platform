@@ -236,13 +236,13 @@ describe("the plat that just replaced an older one", () => {
     );
 
     expect(result.code).toBe(0);
-    expect(result.stderr).toContain(join(ws.afkHome, "removed"));
+    expect(result.stderr).not.toContain(join(ws.afkHome, "removed"));
     expect(
       readFileSync(
         join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
         "utf8",
       ),
-    ).toBe(readSkillsPackage()["to-spec/SKILL.md"]);
+    ).toBe("a hand-edited to-spec\n");
   });
 
   it("does not add or overwrite the five old names when afk-to-spec is already there", async () => {
