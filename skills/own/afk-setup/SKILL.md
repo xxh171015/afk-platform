@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # AFK setup
 
-Gets every repo of a project ready for the AFK platform, so the person can go straight to grill-with-docs, to-spec and to-tickets. `plat setup` does every fixed step: it checks this machine, registers the repos, writes this machine's planning files, and makes a temporary setup worktree for each repo that needs one; `plat setup --finish` commits, pushes to the repo's `afk/setup` branch, has the platform run the gate, and cleans up. Your part is what needs reading the code: the gate and `AGENTS.md`. Nothing is merged and no pull request is opened: the setup reaches each default branch with the first spec's pull request. Running this again is safe: plat only fills the gaps.
+Gets every repo of a project ready for the AFK platform, so the person can go straight to `/afk-grill-with-docs`, `/afk-to-spec` and `/afk-to-tickets`. `plat setup` does every fixed step: it checks this machine, registers the repos, writes this machine's planning files, and makes a temporary setup worktree for each repo that needs one; `plat setup --finish` commits, pushes to the repo's `afk/setup` branch, has the platform run the gate, and cleans up. Your part is what needs reading the code: the gate and `AGENTS.md`. Nothing is merged and no pull request is opened: the setup reaches each default branch with the first spec's pull request. Running this again is safe: plat only fills the gaps.
 
 Speak the person's language in chat. Show plat's output when it carries a problem; otherwise summarise it in a line. Run plat in the person's own checkout of the planning repo: the repo this skill is installed in.
 

@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./db": "./src/db.ts",
+    "./sandbox-skills": "./src/sandbox-skills.ts",
     "./platform-version": "./src/platform-version.ts",
     "./skills-sha": "./src/skills-sha.ts",
     "./skills-lib": "./src/skills-lib.ts",

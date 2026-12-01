@@ -86,6 +86,7 @@ describe("host-script documentation", () => {
       expect(text).toContain("/afk-to-spec");
       expect(text).toContain("/afk-to-tickets");
     }
+    expect(section12).not.toContain("run the afk-setup skill");
     expect(section12).toContain("/afk-plat");
     expect(section12).toMatch(/原生/);
     expect(section12).toContain("plat leave");

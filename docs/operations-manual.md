@@ -108,7 +108,7 @@ Matt 的其他 skill（tdd、diagnosing-bugs、原生的 `setup-matt-pocock-skil
 
 接入完就**在自己的 checkout 里规划**：第 2 节的 `/afk-grill-with-docs` / `/afk-to-spec` / `/afk-to-tickets` / confirm 都在你自己的规划仓库 checkout 里做，哪个分支都行，不用等设置合入。规划要读的文件只在这台机器上：换一台机器规划，在那台机器上也做一遍这两步。项目已经接入时，`plat setup` 只写本机的规划文件，不推送、不跑门禁检查，报告只有一行「本机已就绪」。
 
-**以后多了仓库不用再跑**：把它加进工作区，规划时票用到它，`plat tickets import` 会说它不属于项目。这时规划的 agent 自己用 afk-setup（`plat setup --with <新仓库>`）接入它，在本机重写 tracker 文档，再接着导入。你只会看到一行「已接入 X，门禁检查：…」，不用合并什么。平台升级或 `plat` 提示「run the afk-setup skill」时，agent 同样会自己跑。逐条登记和改设置的命令见附录 D（`plat init`、`plat repo check` 也可以自己在终端跑）。
+**以后多了仓库不用再跑**：把它加进工作区，规划时票用到它，`plat tickets import` 会说它不属于项目。这时规划的 agent 自己用 afk-setup（`plat setup --with <新仓库>`）接入它，在本机重写 tracker 文档，再接着导入。你只会看到一行「已接入 X，门禁检查：…」，不用合并什么。平台升级或 `plat` 提示 follow `.agents/skills/afk-setup/SKILL.md` 时，agent 同样会自己跑。逐条登记和改设置的命令见附录 D（`plat init`、`plat repo check` 也可以自己在终端跑）。
 
 ### 1.3 每个仓库要满足的条件
 

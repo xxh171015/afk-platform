@@ -41,6 +41,13 @@ describe(".afk/planning.md", () => {
     }
   });
 
+  it("names the glossary files instead of 领域文档", () => {
+    expect(md).toContain(
+      "术语和已定决策看 `docs/agents/domain.md`，没有就看 `.afk/domain.md`。",
+    );
+    expect(md).not.toContain("领域文档");
+  });
+
   it("registers every 以平台为准 bullet in UPSTREAM_QUOTES", () => {
     const bullets = [
       ...sectionAfter(md, "## 和上游冲突时以这份为准").matchAll(/^- (.+)$/gm),

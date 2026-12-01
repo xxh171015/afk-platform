@@ -74,7 +74,7 @@ export function afkPlanningMarkdown(afkHome: string): string {
   return [
     planningSection(afkHome).trimEnd(),
     "- 这一套命令的顺序：`/afk-grill-with-docs` → `/afk-to-spec` → `/afk-to-tickets`，不要接到不带前缀的同名命令上。",
-    "- 领域文档看 `docs/agents/domain.md`，没有就看 `.afk/domain.md`。",
+    "- 术语和已定决策看 `docs/agents/domain.md`，没有就看 `.afk/domain.md`。",
     "",
     attachedSkillsTable().trimEnd(),
     "",

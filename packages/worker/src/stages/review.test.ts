@@ -9,7 +9,8 @@ import {
   makeRepo,
   type TestRepo,
 } from "@afk/pipeline/testing";
-import { prepareSandboxSkills, SKILLS_SHA } from "@afk/shared";
+import { SKILLS_SHA } from "@afk/shared";
+import { prepareSandboxSkills } from "@afk/shared/sandbox-skills";
 import { skillFiles } from "@afk/shared/skills-lib";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ClaimedJob } from "../api.ts";

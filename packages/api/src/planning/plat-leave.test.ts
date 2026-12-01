@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { gitOrThrow } from "@afk/pipeline";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OLD_SKILL_NAMES } from "../../../cli/src/old-layout.ts";
-import { packageSkillFiles } from "../../../cli/src/skills-install.ts";
+import { lastWrittenOldSkillFiles } from "../../../cli/src/old-layout-history.ts";
 import { type PlatWorkspace, platWorkspace } from "../test/plat-workspace.ts";
 
 // `plat leave` against the real HTTP API and a real Postgres, in real git checkouts (test/plat-workspace.ts).
@@ -228,7 +228,7 @@ function plantOldLayout(dir: string, project = 1, repo = "backend") {
     "---\nalwaysApply: true\n---\n\n## Planning on this machine\n",
   );
   for (const name of OLD_SKILL_NAMES) {
-    const files = packageSkillFiles(name);
+    const files = lastWrittenOldSkillFiles(name);
     for (const [rel, text] of Object.entries(files)) {
       const full = join(dir, ".agents/skills", name, rel);
       mkdirSync(join(full, ".."), { recursive: true });

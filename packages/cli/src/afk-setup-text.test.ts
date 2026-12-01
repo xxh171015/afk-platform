@@ -73,6 +73,20 @@ describe("the afk-setup skill", () => {
     expect(write).toMatch(/CODING_STANDARDS\.md/);
   });
 
+  it("points the person at the prefixed planning commands", () => {
+    const intro = readAfkSetupSkill().split("## 1. Prepare")[0] ?? "";
+    expect(intro).toContain("/afk-grill-with-docs");
+    expect(intro).toContain("/afk-to-spec");
+    expect(intro).toContain("/afk-to-tickets");
+    const unprefixed = intro
+      .replaceAll("/afk-grill-with-docs", "")
+      .replaceAll("/afk-to-spec", "")
+      .replaceAll("/afk-to-tickets", "");
+    expect(unprefixed).not.toMatch(/\bgrill-with-docs\b/);
+    expect(unprefixed).not.toMatch(/\bto-spec\b/);
+    expect(unprefixed).not.toMatch(/\bto-tickets\b/);
+  });
+
   it("tells planning skills to run /afk-setup when there is no tracker, not /setup-matt-pocock-skills", () => {
     for (const name of ["to-spec", "to-tickets"]) {
       const text = skillFile(`${name}/SKILL.md`);
