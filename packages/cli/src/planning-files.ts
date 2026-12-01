@@ -6,7 +6,6 @@ import {
   AFK_PLANNING_PATH,
   afkPlanningMarkdown,
   DOMAIN_PATH,
-  planAgentDocs,
 } from "./agent-docs.ts";
 import {
   excludeLocally,
@@ -14,18 +13,14 @@ import {
   missingExcludes,
   platformExcludePaths,
 } from "./git-exclude.ts";
-import { OLD_TRACKER_DOC_PATH, TRACKER_DOC_PATH } from "./init.ts";
+import { TRACKER_DOC_PATH } from "./init.ts";
 import { writeAttachedSkills } from "./skills-install.ts";
-import {
-  renderTrackerDoc,
-  type TrackerDocProject,
-  trackerDocTarget,
-} from "./tracker-doc.ts";
+import { renderTrackerDoc, type TrackerDocProject } from "./tracker-doc.ts";
 
-// The files plat writes into the planning repo for the planning skills: the tracker doc and the agent docs
-// (agent-docs.ts). `plat init` writes them when it sets a repo up, `plat sync` whenever the platform's change. What the
-// repo does not track stays on this machine (ADR 0007). T5 also writes `.afk/` (platform-only tracker, planning
-// conventions, domain seed) without stopping the old layout.
+// The files plat writes into the planning repo: `.afk/` (tracker, planning conventions, domain seed when the repo
+// has no `docs/agents/domain.md`) and attached skills. `plat init` writes them when it sets a repo up, `plat sync`
+// whenever the platform's change. What the repo does not track stays on this machine (ADR 0007). Old-layout paths
+// are left alone; a person runs `plat leave` then `plat sync` then `plat setup` to drop them.
 
 export type FileState = "new" | "updated" | "unchanged";
 
@@ -34,12 +29,6 @@ export interface PlanningFilesWritten {
   docs: Record<string, FileState>; // the agent docs, by path
   localPaths: string[]; // in .git/info/exclude
   tracked: string[]; // changed files the repo tracks: the person commits them
-}
-
-export interface WritePlanningFilesOptions {
-  // init/setup write the old-path full tracker even when it has no plat version line. sync only updates it when
-  // that file already has one, so a committed GitHub tracker stays byte-identical.
-  writeLegacyTracker?: boolean;
 }
 
 interface PlannedFile {
@@ -68,17 +57,10 @@ function planWrites(
   afkHome: string,
   project: TrackerDocProject,
   repoName: string,
-  options?: WritePlanningFilesOptions,
 ): { files: PlannedFile[]; localPaths: string[] } {
-  const agentDocs = planAgentDocs(dir, afkHome);
   const platformDoc = renderTrackerDoc(project, repoName, {
     platformOnly: true,
   });
-  const fullDoc = renderTrackerDoc(project, repoName);
-  const oldText = read(join(dir, OLD_TRACKER_DOC_PATH));
-  const writeOld =
-    options?.writeLegacyTracker === true ||
-    (oldText !== null && trackerDocTarget(oldText) !== null);
 
   const files: PlannedFile[] = [
     {
@@ -108,31 +90,8 @@ function planWrites(
   for (const file of files) {
     if (file.tracked && isAfkPath(file.path)) file.skipWrite = true;
   }
-  if (writeOld) {
-    files.push({
-      path: OLD_TRACKER_DOC_PATH,
-      before: oldText,
-      after: fullDoc,
-      tracked: isTracked(dir, OLD_TRACKER_DOC_PATH),
-      skipWrite: false,
-    });
-  }
-  for (const agentDoc of agentDocs) {
-    files.push({
-      path: agentDoc.path,
-      before: agentDoc.before,
-      after: agentDoc.after,
-      tracked: agentDoc.tracked,
-      skipWrite: false,
-    });
-  }
 
-  const oldTracked = isTracked(dir, OLD_TRACKER_DOC_PATH);
-  const localPaths = [
-    ...platformExcludePaths(dir),
-    ...(writeOld && !oldTracked ? [OLD_TRACKER_DOC_PATH] : []),
-    ...agentDocs.filter((d) => !d.tracked).map((d) => d.path),
-  ];
+  const localPaths = [...platformExcludePaths(dir)];
   return { files, localPaths };
 }
 
@@ -141,15 +100,8 @@ export function planningFilesWouldChange(
   afkHome: string,
   project: TrackerDocProject,
   repoName: string,
-  options?: WritePlanningFilesOptions,
 ): { change: boolean; localPaths: string[] } {
-  const { files, localPaths } = planWrites(
-    dir,
-    afkHome,
-    project,
-    repoName,
-    options,
-  );
+  const { files, localPaths } = planWrites(dir, afkHome, project, repoName);
   const change =
     files.some(
       (file) =>
@@ -163,15 +115,8 @@ export function writePlanningFiles(
   afkHome: string,
   project: TrackerDocProject,
   repoName: string,
-  options?: WritePlanningFilesOptions,
 ): PlanningFilesWritten {
-  const { files, localPaths } = planWrites(
-    dir,
-    afkHome,
-    project,
-    repoName,
-    options,
-  );
+  const { files, localPaths } = planWrites(dir, afkHome, project, repoName);
   const tracked: string[] = [];
   const write = (path: string, text: string, fileTracked: boolean) => {
     const target = join(dir, path);

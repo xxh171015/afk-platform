@@ -1,14 +1,12 @@
 import { type HostKind, pullPhrase } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
-import { skillFile } from "@afk/shared/skills-lib";
 import { SKILLS_SHA } from "@afk/shared/skills-sha";
 import { OLD_TRACKER_DOC_PATH, TRACKER_DOC_PATH } from "./init.ts";
 import { readTemplateText } from "./template-text.ts";
 
 // The planning repo's tracker doc, generated per project and repo from the templates under
-// packages/cli/templates/ and the seed template of the repo's code host in the skills lib. Pure: it prints, it
-// never writes a file or runs git (docs/specs/m1-platform.md「plat tracker-doc」). The full document (routing, platform,
-// host seed) is still the old path until T6; `.afk/issue-tracker.md` is platform-only.
+// packages/cli/templates/. Pure: it prints, it never writes a file or runs git
+// (docs/specs/m1-platform.md「plat tracker-doc」). Only the platform part (plus multi-repo / integration when needed).
 
 export interface TrackerDocProject {
   id: number;
@@ -28,7 +26,6 @@ const HOSTS: Record<
   {
     name: string;
     cli: string;
-    seed: string;
     protectedPath: string;
     protectedExample: string;
   }
@@ -36,14 +33,12 @@ const HOSTS: Record<
   github: {
     name: "GitHub",
     cli: "gh",
-    seed: "setup-matt-pocock-skills/issue-tracker-github.md",
     protectedPath: ".github/**",
     protectedExample: ".github/CODEOWNERS",
   },
   gitlab: {
     name: "GitLab",
     cli: "glab",
-    seed: "setup-matt-pocock-skills/issue-tracker-gitlab.md",
     protectedPath: ".gitlab-ci.yml",
     protectedExample: ".gitlab-ci.yml",
   },
@@ -87,7 +82,7 @@ export function withRepoReferenceFlags(
 export function renderTrackerDoc(
   project: TrackerDocProject,
   repoName: string,
-  options?: { platformOnly?: boolean },
+  _options?: { platformOnly?: boolean },
 ): string {
   const repo = project.repos.find((r) => r.name === repoName);
   if (!repo) {
@@ -114,19 +109,11 @@ export function renderTrackerDoc(
     ticketRepos.length > 1 && ticketRepos.some((r) => r.contractPath);
   const parts = [
     `<!-- plat tracker-doc ${PLATFORM_VERSION} skills mattpocock/skills@${SKILLS_SHA} project ${project.id} repo ${repo.name} -->`,
-    ...(options?.platformOnly
-      ? []
-      : [fill(template("routing"), values).trim()]),
     fill(template("platform"), values).trim(),
     ...(crossRepo ? [fill(template("multi-repo"), values).trim()] : []),
     ...(ticketRepos.length > 1
       ? [fill(template("integration"), values).trim()]
       : []),
-    ...(options?.platformOnly
-      ? []
-      : [
-          `## On ${host.name} (\`${host.cli}\`)\n\n${skillFile(host.seed).trim()}`,
-        ]),
   ];
   return `${parts.join("\n\n")}\n`;
 }

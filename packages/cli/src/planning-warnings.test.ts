@@ -1,12 +1,17 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Io, run } from "./index.ts";
 
 let server: Server;
 let url: string;
+let cwd: string;
 
 beforeEach(async () => {
+  cwd = mkdtempSync(join(tmpdir(), "afk-planning-warn-"));
   server = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.method === "POST" && req.url === "/specs") {
@@ -20,7 +25,10 @@ beforeEach(async () => {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-afterEach(() => new Promise((done) => server.close(done)));
+afterEach(async () => {
+  await new Promise<void>((done) => server.close(() => done()));
+  rmSync(cwd, { recursive: true, force: true });
+});
 
 function io(): Io & { out: string[]; err: string[] } {
   const out: string[] = [];
@@ -31,6 +39,7 @@ function io(): Io & { out: string[]; err: string[] } {
     stdout: (t) => out.push(t),
     stderr: (t) => err.push(t),
     env: { HOME: "/nonexistent-home" },
+    cwd,
     readFile: async () => {
       throw new Error("ENOENT");
     },
@@ -62,9 +71,12 @@ describe("plat spec create on a machine that is not set up for planning", () => 
     expect(machine.out.join("")).toBe("S-7\n参考仓库：无\n");
     const warnings = machine.err.join("");
     expect(warnings).toContain(
-      "this repo is not set up for the platform (no .afk/issue-tracker.md): follow `.agents/skills/afk-setup/SKILL.md`",
+      "this repo is not set up for the platform (no .afk/issue-tracker.md): plat sync",
     );
-    expect(warnings).toMatch(/to-spec, to-tickets not found in this repo/);
+    expect(warnings).toContain("afk-to-spec");
+    expect(warnings).toContain("afk-to-tickets");
+    expect(warnings).toContain(".afk/skills/");
+    expect(warnings).toContain("not found in this repo");
     expect(warnings).toContain("plat sync");
   });
 });

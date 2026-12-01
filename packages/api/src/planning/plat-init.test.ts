@@ -1,5 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { join, relative } from "node:path";
 import { gitOrThrow } from "@afk/pipeline";
 import { skillFile } from "@afk/shared/skills-lib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -25,7 +31,27 @@ async function project(id: number) {
 }
 
 const trackerDoc = (dir: string) =>
-  readFileSync(join(dir, "docs/agents/issue-tracker.md"), "utf8");
+  readFileSync(join(dir, ".afk/issue-tracker.md"), "utf8");
+
+function worktreeFiles(root: string): Set<string> {
+  const out = new Set<string>();
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, name.name);
+      const rel = relative(root, full).split("\\").join("/");
+      if (rel === ".git" || rel.startsWith(".git/")) continue;
+      if (name.isDirectory() && !name.isSymbolicLink()) walk(full);
+      else out.add(rel);
+    }
+  };
+  walk(root);
+  return out;
+}
+
+function isAllowedPlatWrite(path: string): boolean {
+  if (path === ".afk" || path.startsWith(".afk/")) return true;
+  return /(?:^|\/)skills\/afk-[^/]+(?:\/|$)/.test(path);
+}
 
 describe("plat init on a code host the platform cannot work on", () => {
   const projects = async () =>
@@ -140,9 +166,7 @@ describe("plat init", () => {
       / project 1 repo afk-pilot-backend -->$/,
     );
     expect(doc).toContain("afk-pilot-frontend");
-    expect(existsSync(join(frontend.dir, "docs/agents/issue-tracker.md"))).toBe(
-      false,
-    );
+    expect(existsSync(join(frontend.dir, ".afk/issue-tracker.md"))).toBe(false);
     expect(result.stdout).not.toContain("git add");
   });
 
@@ -169,7 +193,6 @@ describe("plat init", () => {
     expect(again.stdout).toContain(
       "tracker doc .afk/issue-tracker.md: updated",
     );
-    expect(again.stdout).toContain("docs/agents/issue-tracker.md: updated");
     const { body } = await project(1);
     expect(body.repos.map((r: { name: string }) => r.name)).toEqual([
       "backend",
@@ -250,9 +273,7 @@ describe("plat init", () => {
     expect(result.stdout).toContain("has .sandcastle/integration/compose.yaml");
     expect(result.stdout).toContain("nothing done");
     expect((await project(1)).status).toBe(404);
-    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
-      false,
-    );
+    expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(false);
   });
 
   it("does not print GitHub-only steps for a GitLab project", async () => {
@@ -269,9 +290,9 @@ describe("plat init", () => {
       "project: new, web (protected paths: .gitlab-ci.yml)",
     );
     const doc = trackerDoc(web.dir);
-    const platform = doc.slice(0, doc.indexOf("## On GitLab"));
-    expect(platform).not.toMatch(/pull request/i);
-    expect(platform).not.toContain(".github/");
+    expect(doc).not.toMatch(/pull request/i);
+    expect(doc).not.toContain(".github/");
+    expect(doc).not.toContain("## On GitLab");
   });
 
   it("with --dry-run shows the plan without asking, registers and writes nothing, and succeeds", async () => {
@@ -290,9 +311,7 @@ describe("plat init", () => {
     );
     expect(result.stdout).toContain("dry run: nothing registered or written");
     expect((await project(1)).status).toBe(404);
-    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
-      false,
-    );
+    expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(false);
   });
 
   it("does not register without a yes when nobody can answer", async () => {
@@ -364,14 +383,14 @@ describe("plat init", () => {
   it("asks only about the tracker doc when every repo is registered and the doc is out of date", async () => {
     const backend = checkout("backend", "https://github.com/acme/backend.git");
     await plat(backend.dir, ["init", "--yes"]);
-    const docPath = join(backend.dir, "docs/agents/issue-tracker.md");
+    const docPath = join(backend.dir, ".afk/issue-tracker.md");
     const generated = readFileSync(docPath, "utf8");
     writeFileSync(docPath, `${generated}\nedited by hand\n`);
 
     const result = await plat(backend.dir, ["init"], true);
 
     expect(result.questions).toEqual(["Write the agent docs?"]);
-    expect(result.stdout).toContain("docs/agents/issue-tracker.md: updated");
+    expect(result.stdout).toContain(".afk/issue-tracker.md: updated");
     expect(readFileSync(docPath, "utf8")).toBe(generated);
   });
 
@@ -385,38 +404,27 @@ describe("plat init", () => {
     expect(result.code).toBe(0);
     const read = (path: string) =>
       readFileSync(join(backend.dir, path), "utf8");
-    expect(read("docs/agents/domain.md")).toBe(
+    expect(read(".afk/domain.md")).toBe(
       skillFile("setup-matt-pocock-skills/domain.md"),
     );
-    expect(read("docs/agents/triage-labels.md")).toBe(
-      skillFile("setup-matt-pocock-skills/triage-labels.md"),
+    expect(existsSync(join(backend.dir, "docs/agents/triage-labels.md"))).toBe(
+      false,
     );
     expect(read("AGENTS.md")).toBe("# agents\n");
-    const claude = read("CLAUDE.local.md");
-    const cursor = read(".cursor/rules/afk-platform.mdc");
-    expect(cursor.startsWith("---\n")).toBe(true);
-    expect(cursor).toContain("\nalwaysApply: true\n");
-    expect(claude).toContain("## Agent skills\n");
-    expect(claude).toContain("See `docs/agents/issue-tracker.md`.");
-    expect(claude).toContain("See `docs/agents/triage-labels.md`.");
-    expect(claude).toContain(
-      "Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.",
-    );
-    expect(cursor).toContain("**`AGENTS.md`**");
-    expect(cursor).toContain("`docs/agents/`");
-    expect(cursor).not.toContain("## Agent skills\n");
+    expect(existsSync(join(backend.dir, "CLAUDE.local.md"))).toBe(false);
+    expect(
+      existsSync(join(backend.dir, ".cursor/rules/afk-platform.mdc")),
+    ).toBe(false);
     expect(gitOrThrow(backend.dir, ["status", "--porcelain"])).toBe("");
     const exclude = read(".git/info/exclude");
     for (const path of [
-      "/docs/agents/issue-tracker.md",
-      "/docs/agents/domain.md",
-      "/docs/agents/triage-labels.md",
-      "/CLAUDE.local.md",
-      "/.cursor/rules/afk-platform.mdc",
+      "/.afk/",
+      "/.agents/skills/afk-*",
+      "/.claude/skills/afk-*",
     ])
       expect(exclude.split("\n")).toContain(path);
-    expect(result.stdout).toContain("CLAUDE.local.md: new");
-    expect(result.stdout).toContain("docs/agents/domain.md: new");
+    expect(result.stdout).toContain(".afk/domain.md: new");
+    expect(result.stdout).toContain(".afk/planning.md: new");
     expect(result.stdout).toContain("on this machine only");
 
     const again = await plat(backend.dir, ["init"]);
@@ -443,12 +451,8 @@ describe("plat init", () => {
     expect(afkTracker).not.toContain("| A skill says");
     expect(afkTracker).not.toContain("wayfinder: the map");
     expect(afkTracker).not.toContain("## On GitHub");
-    const oldTracker = read("docs/agents/issue-tracker.md");
-    expect(oldTracker).toContain("| A skill says");
-    expect(oldTracker).toContain("wayfinder: the map");
-    expect(oldTracker).toContain("## On GitHub");
-    expect(oldTracker).toContain(
-      skillFile("setup-matt-pocock-skills/issue-tracker-github.md"),
+    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
+      false,
     );
     const planning = read(".afk/planning.md");
     expect(planning).toContain("/afk-grill-with-docs");
@@ -469,6 +473,126 @@ describe("plat init", () => {
     expect(gitOrThrow(backend.dir, ["status", "--porcelain"])).toBe("");
   });
 
+  it("writes only .afk/ and afk-* skill paths into the worktree", async () => {
+    const backend = checkout("backend", "https://github.com/acme/backend.git");
+    const before = worktreeFiles(backend.dir);
+
+    expect((await plat(backend.dir, ["init", "--yes"])).code).toBe(0);
+    expect((await plat(backend.dir, ["sync"])).code).toBe(0);
+
+    const added = [...worktreeFiles(backend.dir)].filter((p) => !before.has(p));
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((p) => !isAllowedPlatWrite(p))).toEqual([]);
+  });
+
+  it("leaves a committed GitHub tracker, CLAUDE.md Agent skills, and untracked native skills byte-identical across init, sync, update and self-update", async () => {
+    const github = `# Issue tracker: GitHub\n\nIssues live on GitHub.\n`;
+    const claude =
+      "# Shop\n\n## Agent skills\n\nSee `docs/agents/issue-tracker.md`.\n\n## Style\n\nTabs.\n";
+    const backend = checkout("backend", "https://github.com/acme/backend.git", {
+      "CLAUDE.md": claude,
+      "docs/agents/issue-tracker.md": github,
+    });
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), { recursive: true });
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "native to-spec\nedited line\n",
+    );
+    const status = () =>
+      gitOrThrow(backend.dir, [
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+      ]);
+    const before = status();
+    expect(before).toContain(".agents/skills/to-spec/SKILL.md");
+    const bytes = {
+      tracker: readFileSync(
+        join(backend.dir, "docs/agents/issue-tracker.md"),
+        "utf8",
+      ),
+      claude: readFileSync(join(backend.dir, "CLAUDE.md"), "utf8"),
+      skill: readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    };
+
+    for (const args of [
+      ["init", "--yes"],
+      ["sync"],
+      ["update"],
+    ] as string[][]) {
+      expect((await plat(backend.dir, args)).code).toBe(0);
+    }
+    expect(
+      (
+        await plat(backend.dir, ["project", "show", "1"], undefined, {
+          env: { AFK_PLAT_UPDATED_FROM: "0.2.0" },
+          platPath: "",
+        })
+      ).code,
+    ).toBe(0);
+
+    expect(status()).toBe(before);
+    expect(
+      readFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), "utf8"),
+    ).toBe(bytes.tracker);
+    expect(readFileSync(join(backend.dir, "CLAUDE.md"), "utf8")).toBe(
+      bytes.claude,
+    );
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe(bytes.skill);
+  });
+
+  it("shows native docs/agents files in git status and still recognizes the project from .afk/", async () => {
+    const backend = checkout("backend", "https://github.com/acme/backend.git");
+    expect((await plat(backend.dir, ["init", "--yes"])).code).toBe(0);
+    mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
+    writeFileSync(
+      join(backend.dir, "docs/agents/issue-tracker.md"),
+      `# Issue tracker: GitHub\n\nIssues live on GitHub.\n`,
+    );
+    writeFileSync(
+      join(backend.dir, "docs/agents/domain.md"),
+      "native domain\n",
+    );
+
+    const status = gitOrThrow(backend.dir, [
+      "status",
+      "--porcelain",
+      "--untracked-files=all",
+    ]);
+    expect(status).toContain("docs/agents/issue-tracker.md");
+    expect(status).toContain("docs/agents/domain.md");
+
+    expect((await plat(backend.dir, ["sync"])).code).toBe(0);
+    const created = await plat(backend.dir, [
+      "spec",
+      "create",
+      "--project",
+      "1",
+      "--type",
+      "feature",
+      "--title",
+      "Export",
+      "--slug",
+      "export",
+    ]);
+    expect(created.code).toBe(0);
+    expect(created.stdout).toMatch(/^S-\d/);
+    expect(
+      readFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), "utf8"),
+    ).toContain("Issues live on GitHub");
+    expect(
+      readFileSync(join(backend.dir, ".afk/issue-tracker.md"), "utf8"),
+    ).toMatch(/^<!-- plat tracker-doc /);
+  });
+
   it("does not write .afk/domain.md when the repo already has docs/agents/domain.md, and adds the cursor exclude line when that skills dir is in use", async () => {
     const backend = checkout("backend", "https://github.com/acme/backend.git", {
       "docs/agents/domain.md": "our own domain rules\n",
@@ -487,109 +611,38 @@ describe("plat init", () => {
     ).toContain("/.cursor/skills/afk-*");
   });
 
-  it("puts the planning conventions in the rule files: research and prototypes in a temporary worktree outside the checkout, kept on a pushed branch", async () => {
-    const backend = checkout("backend", "https://github.com/acme/backend.git");
-
-    await plat(backend.dir, ["init", "--yes"]);
-
-    for (const path of ["CLAUDE.local.md", ".cursor/rules/afk-platform.mdc"]) {
-      const rules = readFileSync(join(backend.dir, path), "utf8");
-      expect(rules).toContain("## Planning on this machine\n");
-      expect(rules).toContain(join(ws.afkHome, "planning"));
-      expect(rules).toContain("`research/<name>`");
-      expect(rules).toContain("`prototype/<name>`");
-      expect(rules).toContain(
-        "grilling、to-spec、to-tickets 在这个仓库里改的文件都不提交、不推送",
-      );
-      expect(rules).toContain("run `plat sync`");
-    }
-  });
-
   it("tells the planning agent to show confirm's local-change list to the person and ask which files this planning changed", async () => {
     const backend = checkout("backend", "https://github.com/acme/backend.git");
 
     await plat(backend.dir, ["init", "--yes"]);
 
-    for (const path of ["CLAUDE.local.md", ".cursor/rules/afk-platform.mdc"]) {
-      const rules = readFileSync(join(backend.dir, path), "utf8");
-      expect(rules).toContain("把清单给人看，问哪些是这次规划改的");
-      expect(rules).toContain("--send");
-      expect(rules).toContain("--keep-local");
-    }
+    const planning = readFileSync(
+      join(backend.dir, ".afk/planning.md"),
+      "utf8",
+    );
+    expect(planning).toContain("把清单给人看，问哪些是这次规划改的");
+    expect(planning).toContain("--send");
+    expect(planning).toContain("--keep-local");
   });
 
   it("puts back an exclude entry that went missing, without asking about anything else", async () => {
     const backend = checkout("backend", "https://github.com/acme/backend.git");
     await plat(backend.dir, ["init", "--yes"]);
     const path = join(backend.dir, ".git/info/exclude");
-    writeFileSync(
-      path,
-      readFileSync(path, "utf8").replace("/CLAUDE.local.md\n", ""),
-    );
+    writeFileSync(path, readFileSync(path, "utf8").replace("/.afk/\n", ""));
 
     const result = await plat(backend.dir, ["init", "--yes"]);
 
     expect(result.code).toBe(0);
-    expect(readFileSync(path, "utf8").split("\n")).toContain(
-      "/CLAUDE.local.md",
-    );
+    expect(readFileSync(path, "utf8").split("\n")).toContain("/.afk/");
     expect(gitOrThrow(backend.dir, ["status", "--porcelain"])).toBe("");
-  });
-
-  it("keeps updating the files the repo tracks: its tracker doc, its own docs/agents and the Agent skills section of CLAUDE.md", async () => {
-    const claude =
-      "# Shop\n\nRead this first.\n\n## Agent skills\n\nold block\n\n## Style\n\nTabs.\n";
-    const backend = checkout("backend", "https://github.com/acme/backend.git", {
-      "CLAUDE.md": claude,
-      "AGENTS.md": "# agents\n",
-      "docs/agents/domain.md": "our own domain rules\n",
-      "docs/agents/issue-tracker.md": "an older tracker doc\n",
-    });
-
-    const result = await plat(backend.dir, ["init", "--yes"]);
-
-    expect(result.code).toBe(0);
-    const read = (path: string) =>
-      readFileSync(join(backend.dir, path), "utf8");
-    expect(read("docs/agents/domain.md")).toBe("our own domain rules\n");
-    expect(read("AGENTS.md")).toBe("# agents\n");
-    expect(trackerDoc(backend.dir)).toMatch(/^<!-- plat tracker-doc /);
-    const edited = read("CLAUDE.md");
-    expect(
-      edited.startsWith("# Shop\n\nRead this first.\n\n## Agent skills\n"),
-    ).toBe(true);
-    expect(edited).not.toContain("old block");
-    expect(edited.endsWith("## Style\n\nTabs.\n")).toBe(true);
-    expect(edited.match(/## Agent skills/g)).toHaveLength(1);
-    expect(read("CLAUDE.local.md")).not.toContain("## Agent skills");
-    expect(read(".cursor/rules/afk-platform.mdc")).toContain("**`AGENTS.md`**");
-    expect(read(".cursor/rules/afk-platform.mdc")).not.toContain(
-      "## Agent skills",
-    );
-    expect(read("CLAUDE.local.md")).toContain("## Planning on this machine");
-    const exclude = read(".git/info/exclude").split("\n");
-    expect(exclude).not.toContain("/docs/agents/issue-tracker.md");
-    expect(exclude).not.toContain("/docs/agents/domain.md");
-    expect(exclude).toContain("/docs/agents/triage-labels.md");
-    expect(
-      gitOrThrow(backend.dir, [
-        "status",
-        "--porcelain",
-        "--untracked-files=all",
-      ])
-        .split("\n")
-        .map((line) => line.trim())
-        .sort(),
-    ).toEqual(["M CLAUDE.md", "M docs/agents/issue-tracker.md"]);
-    expect(result.stdout).toContain(
-      `next, in ${backend.dir}: git add docs/agents/issue-tracker.md CLAUDE.md`,
-    );
   });
 
   it("plat sync refreshes only .afk/ when the committed tracker is the GitHub edition", async () => {
     const backend = checkout("backend", "https://github.com/acme/backend.git");
     expect((await plat(backend.dir, ["init", "--yes"])).code).toBe(0);
     const github = `# Issue tracker: GitHub\n\nIssues live on GitHub.\n`;
+    mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
     writeFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), github);
     gitOrThrow(backend.dir, ["add", "-f", "docs/agents/issue-tracker.md"]);
     gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "github tracker"]);

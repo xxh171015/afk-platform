@@ -34,13 +34,8 @@ export const TAKEN_SKILLS: Record<string, string> = {
   "setup-matt-pocock-skills": "skills/engineering/setup-matt-pocock-skills",
 };
 
-// Seed templates, under skills/engineering upstream. The last three stay until the old layout stops being written.
-export const TEMPLATE_FILES = [
-  "setup-matt-pocock-skills/issue-tracker-github.md",
-  "setup-matt-pocock-skills/issue-tracker-gitlab.md",
-  "setup-matt-pocock-skills/domain.md",
-  "setup-matt-pocock-skills/triage-labels.md",
-] as const;
+// Seed templates still used for `.afk/domain.md`.
+export const TEMPLATE_FILES = ["setup-matt-pocock-skills/domain.md"] as const;
 
 // Agent-invoked skills copied into .afk/skills/ (not registered as skills).
 export const ATTACHED_SKILLS = [

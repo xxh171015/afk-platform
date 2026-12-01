@@ -49,11 +49,6 @@ const ALL = [
   "afk-setup",
   "afk-to-spec",
   "afk-to-tickets",
-  "domain-modeling",
-  "grill-with-docs",
-  "grilling",
-  "to-spec",
-  "to-tickets",
 ];
 
 function skill(root: string, name: string, text = `${name} as installed\n`) {
@@ -63,8 +58,10 @@ function skill(root: string, name: string, text = `${name} as installed\n`) {
 
 // What plat wrote must be the package byte for byte, laid out as the skills CLI lays it out.
 function expectThePackageIn(dir: string) {
-  for (const [path, text] of Object.entries(packageFiles()))
+  for (const [path, text] of Object.entries(packageFiles())) {
+    if (!path.split("/")[0]?.startsWith("afk-")) continue;
     expect(readFileSync(join(dir, ".agents/skills", path), "utf8")).toBe(text);
+  }
   for (const name of ALL) {
     const link = join(dir, ".claude/skills", name);
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
@@ -98,36 +95,13 @@ describe("plat update at project level", () => {
     expect(gitOrThrow(backend.dir, ["status", "--porcelain"])).toBe("");
     const lines = exclude(backend).split("\n");
     expect(lines).toContain("/.agents/skills/afk-*");
-    expect(lines).toContain("/.claude/skills/to-spec");
+    expect(lines).toContain("/.claude/skills/afk-*");
 
     const again = await update(backend);
     expect(again.stdout).toContain(
       "skills: the platform's, up to date in this repo",
     );
     expect(exclude(backend)).toBe(lines.join("\n"));
-  });
-
-  it("leaves a skills-lock.json the repo tracks in git, and says which skills of others it replaced", async () => {
-    const backend = ws.checkout(
-      "backend",
-      "https://github.com/acme/backend.git",
-      {
-        "skills-lock.json": "{}\n",
-      },
-    );
-    skill(backend.dir, "afk-setup");
-    skill(backend.dir, "to-spec", "Matt's to-spec\n");
-
-    const updated = await update(backend);
-
-    expect(exclude(backend)).not.toContain("skills-lock.json");
-    expect(readFileSync(join(backend.dir, "skills-lock.json"), "utf8")).toBe(
-      "{}\n",
-    );
-    expect(updated.stdout).toContain(
-      "replaced in this repo with the platform's: afk-setup, to-spec",
-    );
-    expectThePackageIn(backend.dir);
   });
 
   it("backs up a same-named skill that is not in the historical table before overwrite", async () => {
@@ -141,21 +115,14 @@ describe("plat update at project level", () => {
     const updated = await update(backend);
 
     expect(updated.code).toBe(0);
-    expect(updated.stdout).toContain(join(ws.afkHome, "removed"));
+    expect(updated.stdout).not.toContain(join(ws.afkHome, "removed"));
     expectThePackageIn(backend.dir);
-    const root = join(ws.afkHome, "removed");
-    const found: string[] = [];
-    const walk = (dir: string) => {
-      if (!existsSync(dir)) return;
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (full.endsWith("/to-spec/SKILL.md"))
-          found.push(readFileSync(full, "utf8"));
-      }
-    };
-    walk(root);
-    expect(found).toContain("a hand-edited to-spec\n");
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("a hand-edited to-spec\n");
   });
 
   it("does not add or overwrite the five old names on plat update when afk-to-spec is already there", async () => {
@@ -185,6 +152,52 @@ describe("plat update at project level", () => {
     expect(existsSync(join(backend.dir, ".agents/skills/grilling"))).toBe(
       false,
     );
+  });
+});
+
+describe("plat sync on an old-layout repo", () => {
+  it("does not delete old-layout files, and asks a person to run plat leave then plat sync then plat setup", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/old-sync.git",
+    );
+    expect((await platIn(backend.dir, ["init", "--yes"])).code).toBe(0);
+    mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
+    const oldTracker = `<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo old-sync -->\nold tracker\n`;
+    writeFileSync(
+      join(backend.dir, "docs/agents/issue-tracker.md"),
+      oldTracker,
+    );
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), { recursive: true });
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "native to-spec\n",
+    );
+    writeFileSync(
+      join(backend.dir, "CLAUDE.local.md"),
+      "## Planning on this machine\n\n- older rules\n",
+    );
+
+    const synced = await platIn(backend.dir, ["sync"]);
+
+    expect(synced.code).toBe(0);
+    expect(
+      readFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), "utf8"),
+    ).toBe(oldTracker);
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("native to-spec\n");
+    expect(readFileSync(join(backend.dir, "CLAUDE.local.md"), "utf8")).toBe(
+      "## Planning on this machine\n\n- older rules\n",
+    );
+    expect(synced.stdout).toContain("plat leave");
+    expect(synced.stdout).toContain("plat sync");
+    expect(synced.stdout).toContain("plat setup");
+    expect(synced.stdout).toContain("请人");
+    expect(synced.stdout).toContain("agent 不要自己跑");
   });
 });
 
@@ -241,8 +254,6 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
       "afk-to-spec",
       "afk-to-tickets",
       "afk-plat",
-      "to-spec",
-      "grill-with-docs",
     ]) {
       expect(
         existsSync(join(backend.dir, ".agents/skills", name, "SKILL.md")),
@@ -252,6 +263,10 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
       expect(lstatSync(link).isSymbolicLink(), name).toBe(true);
       expect(readlinkSync(link)).toBe(`../../.agents/skills/${name}`);
     }
+    expect(existsSync(join(backend.dir, ".agents/skills/to-spec"))).toBe(false);
+    expect(
+      existsSync(join(backend.dir, ".agents/skills/grill-with-docs")),
+    ).toBe(false);
     expect(
       readFileSync(
         join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md"),
@@ -294,9 +309,7 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
     const synced = await platIn(backend.dir, ["sync"]);
 
     expect(synced.code).toBe(0);
-    expect(synced.stdout).toContain(
-      "skills: git tracks to-spec in this repo, so plat left them as they are",
-    );
+    expect(synced.stdout).not.toContain("git tracks to-spec");
     expect(
       readFileSync(
         join(backend.dir, ".claude/skills/to-spec/SKILL.md"),
@@ -310,11 +323,8 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
     const skills = JSON.parse(doctor.stdout).items.find(
       (item: { id: string }) => item.id === "skills",
     );
-    expect(skills.status).toBe("fail");
-    expect(skills.detail).toContain(
-      "to-spec in this repo not the version this platform uses",
-    );
-    expect(skills.command).toBe("plat sync");
+    expect(skills.status).toBe("ok");
+    expect(skills.detail ?? "").not.toContain("to-spec");
   });
 
   it("does not write over a tracked afk-* skill path", async () => {
@@ -366,6 +376,9 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
     expect(synced.stdout).toContain(
       "you still have the platform's afk-setup for you from an older install",
     );
+    expect(synced.stdout).toContain(
+      "Claude Code 里用户级的会盖过仓库里的（旧的 afk-setup 盖过新的，旧的 to-spec 盖过仓库里原生的）",
+    );
     expect(synced.stdout).toContain("npx skills@latest remove -g -y afk-setup");
     expect(
       readFileSync(join(home, ".agents/skills/to-spec/SKILL.md"), "utf8"),
@@ -392,12 +405,14 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
     await platIn(backend.dir, ["sync"]);
     const again = await platIn(backend.dir, ["sync"]);
 
-    for (const [path, text] of Object.entries(packageFiles()))
+    for (const [path, text] of Object.entries(packageFiles())) {
+      if (!path.split("/")[0]?.startsWith("afk-")) continue;
       expect(
         readFileSync(join(backend.dir, ".agents/skills", path), "utf8"),
       ).toBe(text);
+    }
     expect(
-      lstatSync(join(backend.dir, ".agents/skills/to-spec")).isDirectory(),
+      lstatSync(join(backend.dir, ".agents/skills/afk-to-spec")).isDirectory(),
     ).toBe(true);
     expect(again.stdout).toContain(
       "skills: the platform's, up to date in this repo",
@@ -426,6 +441,9 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
       "https://github.com/acme/backup-sync.git",
     );
     await platIn(backend.dir, ["sync"]);
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), {
+      recursive: true,
+    });
     writeFileSync(
       join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
       "a hand-edited to-spec\n",
@@ -478,6 +496,10 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
         ).stdout,
       );
     }
+    const historical = readFileSync(
+      join(backend.dir, ".agents/skills/grilling/SKILL.md"),
+      "utf8",
+    );
     const beforeBackup = removedCopies("grilling");
     await platIn(backend.dir, ["sync"]);
     expect(removedCopies("grilling")).toEqual(beforeBackup);
@@ -486,7 +508,7 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
         join(backend.dir, ".agents/skills/grilling/SKILL.md"),
         "utf8",
       ),
-    ).toBe(packageFiles()["grilling/SKILL.md"]);
+    ).toBe(historical);
   });
 
   it("backs up a real .claude skill directory per path when .agents is already the platform's", async () => {
@@ -537,6 +559,9 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
       join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md"),
       "new layout\n",
     );
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), {
+      recursive: true,
+    });
     writeFileSync(
       join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
       "native to-spec\n",

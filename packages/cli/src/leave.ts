@@ -6,6 +6,8 @@ import { formatDisplayId, SETUP_BRANCH } from "@afk/shared";
 import {
   applyOldLayout,
   type LayoutRemoval,
+  OLD_COMMAND_RENAME,
+  oldLayoutRemainder,
   planningRepoName,
   planOldLayout,
   removedStamp,
@@ -35,6 +37,7 @@ export interface LeaveReport {
   project?: number;
   projects: number[];
   rejoin: string[];
+  renamedCommands?: string;
 }
 
 function gitTop(cwd: string): string | undefined {
@@ -55,6 +58,7 @@ function defaultBranchOf(checkout: string): string {
 function formatText(report: LeaveReport, notGit?: string): string {
   if (notGit) return notGit;
   const lines: string[] = [];
+  if (report.renamedCommands) lines.push(report.renamedCommands);
   if (report.remove.length > 0) {
     lines.push("will remove:");
     lines.push(...report.remove.map((path) => `  ${path}`));
@@ -263,6 +267,7 @@ export async function runLeave(input: {
         ? [`plat init --project ${project} --yes`]
         : ["plat sync", "plat setup"];
 
+  const old = oldLayoutRemainder(repo);
   const inventory: LeaveReport = {
     remove: layout.remove,
     keep: layout.keep,
@@ -276,6 +281,9 @@ export async function runLeave(input: {
     project,
     projects,
     rejoin,
+    ...(old.removable.length > 0 || old.restore.length > 0
+      ? { renamedCommands: OLD_COMMAND_RENAME }
+      : {}),
   };
 
   const nothing =

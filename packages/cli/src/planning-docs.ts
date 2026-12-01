@@ -23,6 +23,8 @@ import {
   PLANNING_DOC_PATHS,
   sameRepoUrl,
 } from "@afk/shared";
+import { OLD_TRACKER_DOC_PATH } from "./init.ts";
+import { trackerDocTarget } from "./tracker-doc.ts";
 
 // What `plat spec confirm` sends from the planning repo (ADR 0005): the planning docs as they are in the work tree,
 // against where this checkout left the remote's default branch, as a patch the platform commits for the person.
@@ -124,17 +126,20 @@ function contextsIn(map: string): string[] {
   return contexts;
 }
 
-// Machine-only planning files: never listed, never sent (ADR 0013). T5 adds `.afk/**`; docs/agents and local rule
-// files stay machine-only until T6.
-export function isMachineOnlyPlanningPath(path: string): boolean {
-  return (
-    path === "CLAUDE.local.md" ||
-    path === ".cursor/rules/afk-platform.mdc" ||
-    path === "docs/agents" ||
-    path.startsWith("docs/agents/") ||
-    path === ".afk" ||
-    path.startsWith(".afk/")
-  );
+function platVersionLineTracker(dir: string, path: string): boolean {
+  if (path !== OLD_TRACKER_DOC_PATH) return false;
+  try {
+    if (trackerDocTarget(readFileSync(join(dir, path), "utf8"))) return true;
+  } catch {}
+  const shown = git(dir, ["show", `HEAD:${path}`]);
+  return shown.code === 0 && trackerDocTarget(shown.out) !== null;
+}
+
+// Machine-only planning files: never listed, never sent (ADR 0013). `.afk/**`, and an old-path tracker
+// whose first line is plat's version line (so it is not sent with a spec).
+export function isMachineOnlyPlanningPath(path: string, dir?: string): boolean {
+  if (path === ".afk" || path.startsWith(".afk/")) return true;
+  return dir !== undefined && platVersionLineTracker(dir, path);
 }
 
 export interface PlanningChange {
@@ -191,7 +196,7 @@ export function listPlanningChanges(
     for (let i = 0; i + 1 < parts.length; i += 2) {
       const status = parts[i] ?? "";
       const path = parts[i + 1] ?? "";
-      if (!path || isMachineOnlyPlanningPath(path)) continue;
+      if (!path || isMachineOnlyPlanningPath(path, dir)) continue;
       changes.push({ status, path });
     }
     return changes.sort((a, b) => a.path.localeCompare(b.path));

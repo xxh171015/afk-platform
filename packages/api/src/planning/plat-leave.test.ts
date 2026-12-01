@@ -12,6 +12,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitOrThrow } from "@afk/pipeline";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { OLD_SKILL_NAMES } from "../../../cli/src/old-layout.ts";
+import { packageSkillFiles } from "../../../cli/src/skills-install.ts";
 import { type PlatWorkspace, platWorkspace } from "../test/plat-workspace.ts";
 
 // `plat leave` against the real HTTP API and a real Postgres, in real git checkouts (test/plat-workspace.ts).
@@ -106,6 +108,7 @@ describe("plat leave --yes", () => {
 
   it("on a mixed old+new repo deletes .afk/, the new exclude lines, and the old layout", async () => {
     const backend = await joinedCheckout("mixed");
+    plantOldLayout(backend.dir, 1, "mixed");
     const exclude = readFileSync(
       join(backend.dir, ".git/info/exclude"),
       "utf8",
@@ -132,6 +135,74 @@ describe("plat leave --yes", () => {
     expect(after).not.toContain("/.agents/skills/afk-*");
     expect(after).not.toContain("/.claude/skills/afk-*");
   });
+
+  it("on old layout prints that commands were renamed, leftover files, and not to keep using old commands in open sessions", async () => {
+    const backend = ws.checkout(
+      "renamed",
+      "https://github.com/acme/renamed.git",
+    );
+    await plat(backend.dir, ["init", "--yes"]);
+    plantOldLayout(backend.dir, 1, "renamed");
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "a hand-edited to-spec\n",
+    );
+
+    const left = await plat(backend.dir, ["leave", "--yes"]);
+
+    expect(left.code).toBe(0);
+    expect(left.stdout).toContain("命令改名了：");
+    expect(left.stdout).toContain("/afk-to-spec");
+    expect(left.stdout).toContain("已经开着的会话不要继续用旧命令");
+    expect(left.stdout).toContain("content is not a version plat has written");
+    expect(left.stdout).toContain("npx skills@latest add mattpocock/skills");
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("a hand-edited to-spec\n");
+  });
+
+  it("leave then sync then setup on an old-layout repo leaves only the new layout and still recognizes the project", async () => {
+    const backend = ws.checkout(
+      "migrate",
+      "https://github.com/acme/migrate.git",
+    );
+    expect((await plat(backend.dir, ["init", "--yes"])).code).toBe(0);
+    plantOldLayout(backend.dir, 1, "migrate");
+
+    expect((await plat(backend.dir, ["leave", "--yes"])).code).toBe(0);
+    expect((await plat(backend.dir, ["sync"])).code).toBe(0);
+    expect((await plat(backend.dir, ["setup"])).code).toBe(0);
+
+    expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(true);
+    expect(existsSync(join(backend.dir, ".agents/skills/afk-setup"))).toBe(
+      true,
+    );
+    expect(existsSync(join(backend.dir, ".agents/skills/to-spec"))).toBe(false);
+    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
+      false,
+    );
+    expect(existsSync(join(backend.dir, "CLAUDE.local.md"))).toBe(false);
+    const shown = await plat(backend.dir, ["project", "show", "1"]);
+    expect(shown.code).toBe(0);
+    expect(shown.stdout).toContain("migrate");
+  });
+
+  it("leave --yes on an old-only checkout restores the worktree and exclude", async () => {
+    const backend = ws.checkout(
+      "old-only",
+      "https://github.com/acme/old-only.git",
+    );
+    const before = snapshot(backend.dir);
+    plantOldLayout(backend.dir, 1, "old-only");
+
+    const left = await plat(backend.dir, ["leave", "--yes"]);
+
+    expect(left.code).toBe(0);
+    expect(snapshot(backend.dir)).toEqual(before);
+  });
 });
 
 async function joinedCheckout(folder = "backend") {
@@ -139,6 +210,31 @@ async function joinedCheckout(folder = "backend") {
   await plat(backend.dir, ["init", "--yes"]);
   await plat(backend.dir, ["sync"]);
   return backend;
+}
+
+function plantOldLayout(dir: string, project = 1, repo = "backend") {
+  mkdirSync(join(dir, "docs/agents"), { recursive: true });
+  writeFileSync(
+    join(dir, "docs/agents/issue-tracker.md"),
+    `<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project ${project} repo ${repo} -->\nold tracker\n`,
+  );
+  writeFileSync(
+    join(dir, "CLAUDE.local.md"),
+    "## Planning on this machine\n\n- older rules\n",
+  );
+  mkdirSync(join(dir, ".cursor/rules"), { recursive: true });
+  writeFileSync(
+    join(dir, ".cursor/rules/afk-platform.mdc"),
+    "---\nalwaysApply: true\n---\n\n## Planning on this machine\n",
+  );
+  for (const name of OLD_SKILL_NAMES) {
+    const files = packageSkillFiles(name);
+    for (const [rel, text] of Object.entries(files)) {
+      const full = join(dir, ".agents/skills", name, rel);
+      mkdirSync(join(full, ".."), { recursive: true });
+      writeFileSync(full, text);
+    }
+  }
 }
 
 describe("plat leave asks once, and --json lists the same inventory", () => {
@@ -166,6 +262,7 @@ describe("plat leave asks once, and --json lists the same inventory", () => {
 
   it("with --json prints the inventory; without a terminal and without --yes lists it and writes nothing", async () => {
     const backend = await joinedCheckout("listed");
+    plantOldLayout(backend.dir, 1, "listed");
     mkdirSync(ws.afkHome, { recursive: true });
     writeFileSync(join(ws.afkHome, "plat.json"), '{ "apiUrl": "kept" }\n');
     const installed = snapshot(backend.dir);
@@ -233,10 +330,14 @@ describe("plat leave judges platform files by the historical table", () => {
       "868aff8c5b7eb9636a289d7b898dd0b3f87a0219",
       "skills/grilling",
     );
+    mkdirSync(join(backend.dir, ".agents/skills/to-spec"), {
+      recursive: true,
+    });
     writeFileSync(
       join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
       "a hand-edited to-spec\n",
     );
+    mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
     writeFileSync(
       join(backend.dir, "docs/agents/domain.md"),
       "our own domain rules\n",
@@ -298,6 +399,14 @@ describe("plat leave judges platform files by the historical table", () => {
     );
     await plat(backend.dir, ["init", "--yes"]);
     const tracker = join(backend.dir, "docs/agents/issue-tracker.md");
+    writeFileSync(
+      tracker,
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo tracked -->\nold tracker\n",
+    );
+    writeFileSync(
+      join(backend.dir, "CLAUDE.md"),
+      "# Shop\n\nRead this first.\n\n## Agent skills\n\nAFK platform\n\n## Style\n\nTabs.\n",
+    );
     expect(readFileSync(tracker, "utf8")).toMatch(/^<!-- plat tracker-doc /);
 
     const left = await plat(backend.dir, ["leave", "--yes"]);
@@ -322,6 +431,10 @@ describe("plat leave judges platform files by the historical table", () => {
       { "docs/agents/issue-tracker.md": "github issues\n" },
     );
     await plat(backend.dir, ["init", "--yes"]);
+    writeFileSync(
+      join(backend.dir, "docs/agents/issue-tracker.md"),
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo history-head -->\nold tracker\n",
+    );
     gitOrThrow(backend.dir, ["add", "docs/agents/issue-tracker.md"]);
     gitOrThrow(backend.dir, ["commit", "-m", "platform tracker"]);
     const first = gitOrThrow(backend.dir, [
@@ -350,6 +463,11 @@ describe("plat leave judges platform files by the historical table", () => {
 
   it("prints git rm when the tracked file has always been the platform's", async () => {
     const backend = await joinedCheckout("always");
+    mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
+    writeFileSync(
+      join(backend.dir, "docs/agents/issue-tracker.md"),
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo always -->\nold tracker\n",
+    );
     gitOrThrow(backend.dir, ["add", "-f", "docs/agents/issue-tracker.md"]);
     gitOrThrow(backend.dir, ["commit", "-m", "platform tracker"]);
 
@@ -396,6 +514,7 @@ const updatedFrom = { AFK_PLAT_UPDATED_FROM: "0.2.0" };
 describe("after plat leave, self-update and plat update do not write the files back", () => {
   it("skips the incidental sync when leave is the first command of a new plat, so no TTY and no --yes leave the worktree alone", async () => {
     const backend = await joinedCheckout("skip-sync");
+    plantOldLayout(backend.dir, 1, "skip-sync");
     const tracker = join(backend.dir, "docs/agents/issue-tracker.md");
     const versionLine = readFileSync(tracker, "utf8").split("\n")[0];
     writeFileSync(tracker, `${versionLine}\nan older tracker doc\n`);
@@ -414,6 +533,11 @@ describe("after plat leave, self-update and plat update do not write the files b
 
   it("a newer plat running anything except sync, setup, or init writes nothing, even when a committed platform tracker remains", async () => {
     const backend = await joinedCheckout("no-writeback");
+    mkdirSync(join(backend.dir, "docs/agents"), { recursive: true });
+    writeFileSync(
+      join(backend.dir, "docs/agents/issue-tracker.md"),
+      "<!-- plat tracker-doc 0.3.0 skills mattpocock/skills@deadbeef project 1 repo no-writeback -->\nold tracker\n",
+    );
     gitOrThrow(backend.dir, ["add", "-f", "docs/agents/issue-tracker.md"]);
     gitOrThrow(backend.dir, ["commit", "-m", "platform tracker"]);
     await plat(backend.dir, ["leave", "--yes"]);

@@ -196,9 +196,7 @@ describe("plat setup makes a worktree for each repo origin lacks the setup for",
         "",
       );
     }
-    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
-      true,
-    );
+    expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(true);
 
     const text = await setup(backend, ["--with", frontend.dir]);
     expect(text.stdout).toContain(
@@ -349,7 +347,7 @@ describe("plat setup on a project set up already", () => {
     );
     // someone registered it from their machine
     await ws.plat(backend.dir, ["init", "--yes"]);
-    rmSync(join(backend.dir, "docs/agents/issue-tracker.md"));
+    rmSync(join(backend.dir, ".afk/issue-tracker.md"));
 
     const result = await setup(backend);
 
@@ -359,9 +357,6 @@ describe("plat setup on a project set up already", () => {
     );
     expect(result.stdout).toContain("本机已就绪");
     expect(existsSync(join(ws.afkHome, "setup/backend"))).toBe(false);
-    expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
-      true,
-    );
     expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(true);
     expect(await projects()).toBe(1);
   });
@@ -377,7 +372,7 @@ describe("plat setup on a project set up already", () => {
       "https://github.com/acme/frontend.git",
     );
     await setup(backend);
-    const doc = join(backend.dir, "docs/agents/issue-tracker.md");
+    const doc = join(backend.dir, ".afk/issue-tracker.md");
     const before = readFileSync(doc, "utf8");
 
     const out = await setupJson(backend, ["--with", frontend.dir]);

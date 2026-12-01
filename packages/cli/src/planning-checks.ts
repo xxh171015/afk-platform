@@ -1,6 +1,8 @@
 import { SETUP_BRANCH } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
+import { ATTACHED_SKILLS, skillFiles } from "@afk/shared/skills-lib";
 import { TRACKER_DOC_PATH } from "./init.ts";
+import { oldLayoutHint } from "./old-layout.ts";
 import {
   packageSkillFiles,
   packageSkills,
@@ -18,9 +20,7 @@ import {
 
 type ReadFile = (path: string) => Promise<string>;
 
-// Setting a repo up, and bringing its tracker doc up to date, is the afk-setup skill's job (skills/afk-setup). The
-// planning agent reads these warnings and runs it itself: the person types nothing.
-const SETUP = "follow `.agents/skills/afk-setup/SKILL.md`";
+// Missing new-layout files are brought up with plat sync. Old-layout remnants need a person to run leave, then sync, then setup.
 
 /**
  * Warnings about the planning repo's tracker doc: it is compared whole with what `plat tracker-doc` prints now, so a
@@ -35,7 +35,7 @@ export async function trackerDocWarnings(
   const found = await readTrackerTarget(readFile);
   if (!found) {
     return [
-      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP}`,
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SKILLS_FIX}`,
     ];
   }
   const projectId = project ?? found.project;
@@ -48,7 +48,7 @@ export async function trackerDocWarnings(
     );
   } catch {
     return [
-      `warning: could not compare ${found.path} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SETUP} again`,
+      `warning: could not compare ${found.path} with what the platform generates for project ${projectId} (is the platform reachable?); if unsure, ${SKILLS_FIX} again`,
     ];
   }
   let doc: string;
@@ -56,14 +56,22 @@ export async function trackerDocWarnings(
     doc = await readFile(found.path);
   } catch {
     return [
-      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SETUP}`,
+      `warning: this repo is not set up for the platform (no ${TRACKER_DOC_PATH}): ${SKILLS_FIX}`,
     ];
   }
-  return current === doc
-    ? []
-    : [
-        `warning: ${found.path} is out of date (the template, the project settings or the file itself changed): ${SETUP} again`,
-      ];
+  const stale =
+    current === doc
+      ? []
+      : [
+          `warning: ${found.path} is out of date (the template, the project settings or the file itself changed): ${SKILLS_FIX} again`,
+        ];
+  return stale;
+}
+
+/** Old-layout remnants: a person should run leave, then sync, then setup. Never a reason to fail the command. */
+export function oldLayoutWarnings(repo: string): string[] {
+  const hint = oldLayoutHint(repo);
+  return hint ? [`warning: ${hint}`] : [];
 }
 
 /**
@@ -88,6 +96,17 @@ export async function skillsWarnings(
     }
     if (copies.length === 0) missing.push(skill);
     else if (!copies.includes(expected)) stale.push(skill);
+  }
+  for (const name of ATTACHED_SKILLS) {
+    const expected = skillFiles(name)["SKILL.md"];
+    if (expected === undefined) continue;
+    const path = `${repo}/.afk/skills/${name}/SKILL.md`;
+    try {
+      const text = await readFile(path);
+      if (text !== expected) stale.push(`.afk/skills/${name}`);
+    } catch {
+      missing.push(`.afk/skills/${name}`);
+    }
   }
   const warnings: string[] = [];
   if (missing.length > 0)
@@ -187,7 +206,7 @@ export function integrationWarnings(
       if (access.get(repo)?.files?.integrationCompose !== false) continue;
       if (addedIn(repo)) continue;
       warnings.push(
-        `${ticket.displayId} runs its e2e against ${repo}, which has no ${COMPOSE_PATH} on its default branch or on ${SETUP_BRANCH}, and no ticket here in ${repo} adds it: add one (see "Integration tickets" in docs/agents/issue-tracker.md)`,
+        `${ticket.displayId} runs its e2e against ${repo}, which has no ${COMPOSE_PATH} on its default branch or on ${SETUP_BRANCH}, and no ticket here in ${repo} adds it: add one (see "Integration tickets" in ${TRACKER_DOC_PATH})`,
       );
     }
   }

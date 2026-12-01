@@ -20,6 +20,7 @@ import { excludeLocally, platformExcludePaths } from "./git-exclude.ts";
 import {
   isHistoricalSkill,
   isOldSkillName,
+  OLD_SKILL_NAMES,
   removedStamp,
 } from "./old-layout.ts";
 import { readSkillsPackage } from "./skills-package-text.ts";
@@ -43,10 +44,12 @@ const skillsPackage = () => {
   return carried;
 };
 
-/** The skills of the package plat carries, afk-setup first. */
+/** The skills plat writes into the planning repo, afk-setup first. Old names stay in the package for leave. */
 export function packageSkills(): string[] {
   const names = new Set(
-    Object.keys(skillsPackage()).map((path) => path.split("/")[0] ?? ""),
+    Object.keys(skillsPackage())
+      .map((path) => path.split("/")[0] ?? "")
+      .filter((name) => name.startsWith("afk-")),
   );
   names.delete("afk-setup");
   return ["afk-setup", ...[...names].sort()];
@@ -388,14 +391,16 @@ export function installSkills({
       );
   }
 
-  // The platform's copies an older plat installed for the user: this repo's come first, so they are only named.
+  // Claude Code loads user-level skills over the repo's: an older user-level afk-setup hides the new one, an older
+  // user-level to-spec hides the native copy in the repo. Names are afk-setup plus the five old names.
   const sources = userLockSources(home);
-  const forUser = skills.filter(
+  const lockNames = ["afk-setup", ...OLD_SKILL_NAMES];
+  const forUser = lockNames.filter(
     (skill) => sources[skill]?.split("#")[0] === SKILLS_PACKAGE,
   );
   if (forUser.length > 0)
     lines.push(
-      `skills: you still have the platform's ${forUser.join(", ")} for you from an older install; the planning repo's copies come first there. To remove them: npx skills@latest remove -g -y ${forUser.join(" ")}`,
+      `skills: you still have the platform's ${forUser.join(", ")} for you from an older install; Claude Code 里用户级的会盖过仓库里的（旧的 afk-setup 盖过新的，旧的 to-spec 盖过仓库里原生的）. To remove them: npx skills@latest remove -g -y ${forUser.join(" ")}`,
     );
   return lines;
 }
