@@ -63,7 +63,7 @@ Four processes: Postgres, the API, the page and one worker. All of them listen o
    - GitLab: a PAT in `~/.afk/secrets/gitlab/<host>` (mode 600), one file per host, named after it (`~/.afk/secrets/gitlab/git.example.com`).
 3. The Cursor key in `~/.afk/env` as `CURSOR_API_KEY=…` (or exported). The worker reads nothing else from that file.
 
-The skills the agents run in the sandbox (implement, tdd, code-review, codebase-design) come from the skills lib (`skills/upstream/`, overlay `skills/local/`). The worker still mounts `packages/pipeline/skills/` read-only; that copy matches the resolved lib byte for byte.
+The skills the agents run in the sandbox (implement, tdd, code-review, codebase-design) come from the skills lib (`skills/upstream/`, overlay `skills/local/`). At start the worker writes them under `$AFK_HOME/skills/<content-hash>/` and mounts that directory read-only. A Run records `SKILLS_SHA`, or `SKILLS_SHA+<hash>` when a sandbox skill has a `local/` adaptation.
 
 **Each time**: `AFK_MODEL=<cursor model> scripts/up.sh` starts all of the below in one terminal (output prefixed `[api]`, `[web]`, `[worker]`; Ctrl-C is shutdown and abandons jobs in hand; planned restart without losing work is `scripts/restart.sh api|web|worker`, see `docs/operations-manual.md` §1.1; `WEB=0` / `WORKER=0` leave one out). Or by hand, one terminal each:
 

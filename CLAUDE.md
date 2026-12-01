@@ -2,11 +2,11 @@
 
 ## 本机用哪份 skill
 
-用 `.claude/skills/` 里的 Matt 原版（软链到 `.agents/skills/`，按 `skills-lock.json` 装的）。内部库在 `skills/upstream/`（固定 SHA 的原文）、`skills/local/`（登记过的适配）、`skills/own/`（afk-setup）。`packages/pipeline/skills/` 是 worker 挂进沙箱的副本，与内部库解析结果逐字节相同：本机开发不读那份副本，也不手改（见 `VENDORED.md`）。
+用 `.claude/skills/` 里的 Matt 原版（软链到 `.agents/skills/`，按 `skills-lock.json` 装的）。内部库在 `skills/upstream/`（固定 SHA 的原文）、`skills/local/`（登记过的适配）、`skills/own/`（afk-setup）。沙箱里的 implement、tdd、code-review、codebase-design 由 worker 启动时从内部库写到 `$AFK_HOME/skills/<内容哈希>/` 再挂载：本机开发不读那份生成目录。
 
 ## 本机平台栈（checkout / 重启 / 镜像）
 
-没有「平台向 worker 推文件」的通道。跑 worker 的机器上 `git pull` 到含改动的 commit，改 `packages/pipeline/skills` 或 pipeline 后用 `scripts/restart.sh worker`，改 API 后用 `scripts/restart.sh api`，改 `.sandcastle/Dockerfile` 后重建 `sandcastle:afk-platform` 再 `scripts/restart.sh worker`。Ctrl-C `up.sh` 是关机，会放弃正在跑的作业。业务仓代码走 Git 远端，不靠本机未提交改动。细节见 `docs/operations-manual.md` §1 与 §9。
+没有「平台向 worker 推文件」的通道。跑 worker 的机器上 `git pull` 到含改动的 commit，改 `skills/` 或 pipeline 后用 `scripts/restart.sh worker`，改 API 后用 `scripts/restart.sh api`，改 `.sandcastle/Dockerfile` 后重建 `sandcastle:afk-platform` 再 `scripts/restart.sh worker`。Ctrl-C `up.sh` 是关机，会放弃正在跑的作业。业务仓代码走 Git 远端，不靠本机未提交改动。滚动重启时旧 worker 仍挂着启动时生成的那份目录，不受 `git pull` 影响。细节见 `docs/operations-manual.md` §1 与 §9。
 
 ## 在这个仓库里规划（grill / to-spec / to-tickets）
 
