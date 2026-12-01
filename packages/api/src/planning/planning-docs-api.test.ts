@@ -191,6 +191,77 @@ describe("the planning repo when the tracker doc is the GitHub edition", () => {
   });
 });
 
+describe("a repo with a committed GitHub tracker and only .afk/ identifying the platform", () => {
+  it("plat spec create, import and confirm find the project and planning repo", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/backend.git",
+      {
+        "GLOSSARY.md": "# Orders\n\n**Order**: a purchase.\n",
+        "docs/adr/0001-first.md": "# First\n",
+        "README.md": "b\n",
+      },
+    );
+    const frontend = ws.checkout(
+      "frontend",
+      "https://github.com/acme/frontend.git",
+    );
+    expect(
+      (await ws.plat(backend.dir, ["init", "--with", frontend.dir, "--yes"]))
+        .code,
+    ).toBe(0);
+    writeGitHubTracker(backend.dir);
+    gitOrThrow(backend.dir, ["add", "-f", "docs/agents/issue-tracker.md"]);
+    gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "github tracker"]);
+    gitOrThrow(backend.dir, ["push", "--quiet", "origin", "main"]);
+    expect(
+      readFileSync(join(backend.dir, "docs/agents/issue-tracker.md"), "utf8"),
+    ).toBe(GITHUB_TRACKER);
+    expect(
+      readFileSync(join(backend.dir, ".afk/issue-tracker.md"), "utf8"),
+    ).toMatch(/^<!-- plat tracker-doc /);
+
+    writeFileSync(join(dirname(backend.dir), "spec.md"), SPEC_BODY);
+    const created = await ws.plat(backend.dir, [
+      "spec",
+      "create",
+      "--project",
+      "1",
+      "--type",
+      "feature",
+      "--title",
+      "Bulk ship",
+      "--file",
+      "../spec.md",
+    ]);
+    expect(created.code).toBe(0);
+    expect(created.stdout).toBe("S-1\n参考仓库：无\n");
+    expect((await get("/specs/1")).spec.planning.repo).toBe("backend");
+
+    const tickets = join(dirname(backend.dir), "tickets");
+    mkdirSync(tickets);
+    for (const [i, repo] of ["backend", "frontend"].entries()) {
+      const file = ticketFile(1, {
+        key: `0${i + 1}-${repo}`,
+        repo,
+        type: "implementation",
+        title: `Ship in ${repo}`,
+        modules: [`src/${repo}/**`],
+        acceptance: ["ships"],
+      });
+      writeFileSync(join(tickets, file.name), file.text);
+    }
+    expect(
+      (await ws.plat(backend.dir, ["tickets", "import", "S-1", "../tickets"]))
+        .code,
+    ).toBe(0);
+
+    const confirmed = await ws.plat(backend.dir, ["spec", "confirm", "S-1"]);
+    expect(confirmed.code).toBe(0);
+    expect((await get("/specs/1")).spec.planning.repo).toBe("backend");
+  });
+});
+
 describe("local changes plat spec confirm lists", () => {
   it("lists uncommitted, untracked, unpushed and deleted files, and omits ignored and machine-only planning files including a committed tracker doc", async () => {
     const { backend } = await draftSpec();
@@ -237,11 +308,31 @@ describe("local changes plat spec confirm lists", () => {
     expect(listed).not.toContain("local-note.md");
     expect(listed).not.toContain("CLAUDE.local.md");
     expect(listed).not.toContain("afk-platform.mdc");
+    expect(listed).toContain("把清单给人看，问哪些是这次规划改的，不要自己猜");
     expect((await get("/specs/1")).spec.state).toBe("draft");
     expect((await get("/specs/1")).spec.planning.state).toBeNull();
     expect(gitOrThrow(backend.dir, ["status", "--porcelain", "-uall"])).toBe(
       before,
     );
+  });
+
+  it("omits tracked .afk/ files from the confirm list", async () => {
+    const { backend } = await draftSpec();
+    mkdirSync(join(backend.dir, ".afk"), { recursive: true });
+    writeFileSync(join(backend.dir, ".afk/planning.md"), "hand\n");
+    gitOrThrow(backend.dir, ["add", "-f", ".afk/planning.md"]);
+    gitOrThrow(backend.dir, ["commit", "--quiet", "-m", "track afk"]);
+    writeFileSync(join(backend.dir, ".afk/planning.md"), "hand edited\n");
+    writeFileSync(join(backend.dir, "GLOSSARY.md"), "# Orders v2\n");
+
+    const confirmed = await ws.plat(backend.dir, ["spec", "confirm", "S-1"]);
+
+    expect(confirmed.code).not.toBe(0);
+    const listed = `${confirmed.stdout}${confirmed.stderr}`;
+    expect(listed).toContain("GLOSSARY.md");
+    expect(listed).not.toContain(".afk");
+    expect(listed).not.toContain("planning.md");
+    expect(listed).toContain("把清单给人看，问哪些是这次规划改的，不要自己猜");
   });
 
   it("refuses when --send and --keep-local cover only some files, and lists only the uncovered ones", async () => {

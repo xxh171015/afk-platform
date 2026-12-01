@@ -971,6 +971,7 @@ export function planningChangesNeedChoice(
   return [
     `${spec}: 规划仓库里有这些本地改动，要说明哪些交给 worker：`,
     ...changes.map((change) => `  ${change.status}  ${change.path}`),
+    "把清单给人看，问哪些是这次规划改的，不要自己猜。",
     "这次规划改的用 --send <路径> 交给平台，其余用 --keep-local <路径> 留在本机",
     "（也可以 --send-all / --keep-local-all）。没交出的文件 worker 读不到。",
   ].join("\n");

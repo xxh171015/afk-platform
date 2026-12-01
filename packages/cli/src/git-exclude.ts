@@ -31,6 +31,14 @@ function excludeFile(repo: string): string {
 
 const entry = (path: string) => `/${path.replace(/^\/+/, "")}`;
 
+/** Exclude lines plat always maintains for `.afk/` and `afk-*` skills. Fourth line only when `.cursor/skills` is in use. */
+export function platformExcludePaths(repo: string): string[] {
+  const paths = [".afk/", ".agents/skills/afk-*", ".claude/skills/afk-*"];
+  if (existsSync(join(repo, ".cursor/skills")))
+    paths.push(".cursor/skills/afk-*");
+  return paths;
+}
+
 /** The entries for `paths` that the repo's .git/info/exclude lacks. */
 export function missingExcludes(repo: string, paths: string[]): string[] {
   const file = excludeFile(repo);

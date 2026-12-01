@@ -362,6 +362,7 @@ describe("plat setup on a project set up already", () => {
     expect(existsSync(join(backend.dir, "docs/agents/issue-tracker.md"))).toBe(
       true,
     );
+    expect(existsSync(join(backend.dir, ".afk/issue-tracker.md"))).toBe(true);
     expect(await projects()).toBe(1);
   });
 

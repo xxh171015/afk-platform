@@ -168,11 +168,19 @@ describe("the plat that just replaced an older one", () => {
   it("brings the skills and the planning files up before the command, and says in a few lines what changed", async () => {
     const file = platFileWith(bundle);
     const tracker = join(backend.dir, "docs/agents/issue-tracker.md");
+    const afkTracker = join(backend.dir, ".afk/issue-tracker.md");
     const rules = join(backend.dir, "CLAUDE.local.md");
-    const current = { tracker: readFileSync(tracker, "utf8") };
+    const current = {
+      tracker: readFileSync(tracker, "utf8"),
+      afk: readFileSync(afkTracker, "utf8"),
+    };
     // an older one names its project and repo on its first line, as every tracker doc plat writes does
     const versionLine = current.tracker.split("\n")[0];
     writeFileSync(tracker, `${versionLine}\nan older tracker doc\n`);
+    writeFileSync(
+      afkTracker,
+      `${current.afk.split("\n")[0]}\nan older afk tracker\n`,
+    );
     writeFileSync(rules, "## Planning on this machine\n\n- older rules\n");
     mkdirSync(join(backend.dir, ".agents/skills/afk-setup"), {
       recursive: true,
@@ -191,10 +199,11 @@ describe("the plat that just replaced an older one", () => {
       `plat: updated itself to the platform's (0.2.0 -> ${PLATFORM_VERSION})`,
     );
     expect(readFileSync(tracker, "utf8")).toBe(current.tracker);
+    expect(readFileSync(afkTracker, "utf8")).toBe(current.afk);
     expect(readFileSync(rules, "utf8")).toContain("run `plat sync`");
-    expect(result.stderr).toContain(
-      "planning files: docs/agents/issue-tracker.md updated, CLAUDE.local.md updated",
-    );
+    expect(result.stderr).toContain(".afk/issue-tracker.md updated");
+    expect(result.stderr).toContain("docs/agents/issue-tracker.md updated");
+    expect(result.stderr).toContain("CLAUDE.local.md updated");
     // the skills in this repo are written again from the new plat
     expect(
       readFileSync(
