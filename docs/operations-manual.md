@@ -157,6 +157,20 @@ scripts/canary.sh --project <id>
 
 票 `blocked` 或需求 `paused` 时打印原因码，取消需求，以非零退出。取消后按需求的清理作业状态等待（默认最多 10 分钟，`CANARY_CLEANUP_SECONDS`），完成后再用 `git ls-remote` 确认没有这个需求自己的需求分支和票分支，也没有开着的 PR；别的需求的 `spec/*`、`agent/*` 分支不算残留。超过上限仍有残留就打印 `leftover:` 并以非零退出。
 
+### 1.6 退出
+
+不想在这台机器上继续规划这个仓库时，在规划仓库里跑：
+
+```sh
+plat leave
+```
+
+它先列出要删的本机文件（skill、tracker 文档、种子、本机规则、exclude 行、没有自己改动的接入 worktree），终端里问一次。`--yes` 不问。删掉的文件移到 `~/.afk/removed/<规划仓库>/<时间>/`（`$AFK_HOME` 不是默认值时在那下面）。没有终端又没有 `--yes` 时只列清单，什么都不改。
+
+不碰 plat 自己、平台地址、平台上的项目登记、仓库里已提交的 `AGENTS.md` 和 `.sandcastle/gates.yaml`。origin 上的 `afk/setup` 只报告删除命令，不替你删。平台连不上也能清本机，没结束的需求一项写「查不到」。
+
+再接入：`plat sync`，然后 `/afk-setup`（或 `plat setup`）。
+
 ## 2. 场景 A：只有后端
 
 ### 第 1 步 grill（想清楚）
@@ -357,7 +371,7 @@ plat spec confirm S-n       # 从这一刻起开始实现
 | `skills/upstream/`          | 固定 SHA 的原文（规划 skill、沙箱 skill、附件 skill、种子模板），`VENDORED.md` 记 SHA 和 sha256 | 内部库解析                                                           |
 | `skills/local/`             | 改过的文件（今天是 to-spec、to-tickets 里 `/afk-setup`）                                      | 覆盖同路径的 upstream                                                |
 | `skills/own/`               | 平台自己的 skill（afk-setup）                                                                 | 规划机器：plat 自带，和解析后的规划 skill 一起写进规划仓库           |
-| `packages/pipeline/skills/` | implement、tdd、code-review、codebase-design（与内部库解析结果逐字节相同）                      | worker 只读挂进沙箱；同步脚本上线、worker 改为生成这份目录之前不要改 |
+| `$AFK_HOME/skills/<内容哈希>/` | worker 启动时从内部库写出的 implement、tdd、code-review、codebase-design                    | 只读挂进沙箱；滚动重启期间旧 worker 仍挂这份，不受 `git pull` 改动 |
 
 固定的 SHA 只写在 `packages/shared/src/skills-sha.ts`（常量 `SKILLS_SHA`）。**不要手改 `skills/upstream/`**（编辑器的格式化也算）：适配写进 `skills/local/` 并登记原因。平台自己的规划规则写进平台的文件——通用的写进 tracker 文档模板（`packages/cli/templates/`）或 `plat init` 写的规划约定（`packages/cli/src/agent-docs.ts`），只对本仓库成立的写进 `CLAUDE.md`。
 
@@ -376,9 +390,9 @@ node scripts/skills-sync.ts [--to <sha>] [--checkout <mattpocock/skills 目录>]
 1. 跑 `node scripts/skills-sync.ts`（可先 `--check`；`--to` 钉住某次提交，`--checkout` 用已有的 matt 仓库）。
 2. 看 `git diff skills/`：matt 改了什么；按需要改覆盖层引用的步骤、tracker 文档模板，以及 `skills/local/` 里三方合并留下的冲突。若适配已被上游吸收，按脚本提示从 `ADAPTED` 去掉那一条。
 3. 改覆盖层和 tracker 文档模板首行声明的 SHA，让它和新常量一致。
-4. `pnpm check`：`VENDORED.md` 的 SHA 和常量不一致、适配登记对不上、提示词引用的 skill 没在挂载目录里时，守卫测试会失败。
+4. `pnpm check`：`VENDORED.md` 的 SHA 和常量不一致、适配登记对不上、提示词引用的 skill 没在生成的挂载目录里时，守卫测试会失败。
 
-合并后 `git pull`，再 `scripts/restart.sh worker` 即可，不必先手跑 `pnpm install`：依赖变了脚本会先装，worker 用上新 skill（旧 worker 排空手上的作业再退出）。装失败时旧进程照常在跑。规划机器不用操作：平台发出的 plat 变了，规划机器上的 plat 下一条命令就替换自己、重装 skill、重写规划文件（见 1.2 节「以后平台升级了」）。
+合并后 `git pull`，再 `scripts/restart.sh worker` 即可，不必先手跑 `pnpm install`：依赖变了脚本会先装，新 worker 按内部库重新生成 `$AFK_HOME/skills/<内容哈希>/` 再挂载（旧 worker 排空手上的作业再退出，仍挂着它启动时生成的那份）。装失败时旧进程照常在跑。规划机器不用操作：平台发出的 plat 变了，规划机器上的 plat 下一条命令就替换自己、重装 skill、重写规划文件（见 1.2 节「以后平台升级了」）。沙箱四个 skill 有 `local/` 适配时，Run 的 `skills_sha` 是 `<SKILLS_SHA>+<内容哈希前 8 位>`，没有则仍是 `<SKILLS_SHA>`。
 
 ## 附录 A：场景 A 的票目录
 

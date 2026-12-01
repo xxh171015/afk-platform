@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -10,7 +9,6 @@ import {
   PLANNING_SKILLS,
   SANDBOX_SKILLS,
   skillFile,
-  skillFiles,
   TEMPLATE_FILES,
   VENDORED_DIRS,
 } from "./skills-lib.ts";
@@ -31,20 +29,6 @@ const diskOf = (file: string): string => {
   const local = `${repoRoot}skills/local/${file}`;
   if (existsSync(local)) return readFileSync(local, "utf8");
   return readFileSync(`${repoRoot}skills/upstream/${file}`, "utf8");
-};
-
-const filesIn = (dir: string): Record<string, string> => {
-  const files: Record<string, string> = {};
-  const walk = (at: string) => {
-    for (const entry of readdirSync(at, { withFileTypes: true })) {
-      const full = join(at, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.isFile())
-        files[full.slice(dir.length + 1)] = readFileSync(full, "utf8");
-    }
-  };
-  walk(dir);
-  return files;
 };
 
 describe("what is copied from mattpocock/skills", () => {
@@ -83,9 +67,7 @@ describe("what is copied from mattpocock/skills", () => {
 
   it.each([
     ...Object.keys(PLANNING_SKILLS).map((name) => `skills/upstream/${name}`),
-    ...Object.keys(SANDBOX_SKILLS).map(
-      (name) => `packages/pipeline/skills/${name}`,
-    ),
+    ...Object.keys(SANDBOX_SKILLS).map((name) => `skills/upstream/${name}`),
   ])("%s is a whole skill, with the upstream license", (dir) => {
     const name = dir.split("/").at(-1);
     const skill = readFileSync(`${repoRoot}${dir}/SKILL.md`, "utf8");
@@ -177,17 +159,6 @@ describe("adaptations", () => {
       readFileSync(`${repoRoot}skills/upstream/to-tickets/SKILL.md`, "utf8"),
     ).toContain("/setup-matt-pocock-skills");
   });
-});
-
-describe("the sandbox copy", () => {
-  it.each(Object.keys(SANDBOX_SKILLS))(
-    "packages/pipeline/skills/%s equals the resolved lib byte for byte",
-    (name) => {
-      expect(skillFiles(name)).toEqual(
-        filesIn(`${repoRoot}packages/pipeline/skills/${name}`),
-      );
-    },
-  );
 });
 
 describe("attached skills taken for later .afk/skills", () => {

@@ -33,6 +33,18 @@ describe("host-script documentation", () => {
     expect(manual).toMatch(/小需求/);
   });
 
+  it("tells a person how to leave a planning repo on this machine", () => {
+    const manual = readFileSync(
+      join(repoRoot, "docs/operations-manual.md"),
+      "utf8",
+    );
+    expect(manual).toMatch(/^### 1\.6 退出$/m);
+    expect(manual).toContain("plat leave");
+    expect(manual).toContain("--yes");
+    expect(manual).toContain("removed");
+    expect(manual).toContain("查不到");
+  });
+
   it("explains the morning digest hints for stale and closed pull requests", () => {
     const manual = readFileSync(
       join(repoRoot, "docs/operations-manual.md"),
