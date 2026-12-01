@@ -10,6 +10,8 @@
 
 本篇取代 [ADR 0006](0006-setup-goes-with-the-spec.md) 里"tracker 文档随接入改动进仓库、人在规划仓库的 `afk/setup` 工作树里规划、confirm 以 `origin/afk/setup` 为基准发补丁"的部分。0006 其余部分不变：`afk/setup` 不开 PR，由设置提交随需求进默认分支。
 
+> 「tracker 文档放在原来的路径」「`## Agent skills` 写进本机规则文件」「已跟踪的照旧更新」「`afk/setup` 里留 `AGENTS.md` 的『无人值守运行』一节」，这四处已被 [ADR 0014](0014-platform-writes-only-non-colliding-paths.md) 取代：平台在规划仓库里只写 `.afk/**` 和 `<agent 目录>/skills/afk-*`，不碰原生 skill 的配置。规划要读的文件只放规划机器、不提交，这一条不变。
+
 ## Considered Options
 
 - **在 `afk/setup` 工作树里规划（0006 的做法）**：人要换到 `<规划仓库>-afk-setup` 目录去规划，直到第一个需求合入后才能回到自己的 checkout；worktree 和本地分支要人自己删。

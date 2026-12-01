@@ -9,7 +9,7 @@
 - **照 skill 原样跑，让 agent 自己开两个子 agent**：最贴近原文，但 Cursor CLI 是否提供 Task 工具由服务端按账号和团队策略决定，我们的沙箱没有实测过；子 agent 运行时父 agent 不输出，可能触发 idle timeout；两轴的过程也会混在一条 Run 里。实测稳定后可以作为可选项。
 - **一个 agent 先做完一轴再做另一轴**：不依赖 Task 工具，但两轴会互相影响上下文，这正是 skill 要避免的。
 - **继续用平台自己写的 prompt，不跑 matt 的 skill**：平台和 GitHub 两条路的执行行为就会分叉，matt 改进 skill 时平台也跟不上。
-- **fork skill**：要长期维护一份分叉；覆盖层已经能表达所有冲突（见冲突清单），没必要 fork。
+- **fork skill**：单独维护一份分叉不采用。平台仓库里允许登记过的适配（`skills/local/`），每条写明原因；执行阶段仍以覆盖层为主，覆盖层表达不了的才进 `local/`。
 
 ## Consequences
 
