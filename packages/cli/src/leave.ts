@@ -67,6 +67,10 @@ function formatText(report: LeaveReport, notGit?: string): string {
   if (report.keep.length > 0) {
     lines.push("leaving:");
     lines.push(...report.keep.map((item) => `  ${item.path} (${item.reason})`));
+    if (report.keep.some((item) => item.path.includes("/skills/")))
+      lines.push(
+        "native copies that were overwritten without a backup cannot be restored; install them with: npx skills@latest add mattpocock/skills",
+      );
   }
   if (report.restore.length > 0) {
     lines.push("tracked files were not changed; restore with:");

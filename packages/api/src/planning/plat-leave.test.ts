@@ -202,6 +202,7 @@ describe("plat leave judges platform files by the historical table", () => {
       ),
     ).toBe("a hand-edited to-spec\n");
     expect(left.stdout).toContain("content is not a version plat has written");
+    expect(left.stdout).toContain("npx skills@latest add mattpocock/skills");
     expect(
       readFileSync(join(backend.dir, "docs/agents/domain.md"), "utf8"),
     ).toBe("our own domain rules\n");
