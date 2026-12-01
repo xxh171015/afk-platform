@@ -82,14 +82,24 @@ export function withSection(text: string, section: string): string {
   return `${head}${start > 0 ? "\n" : ""}${section}${end < lines.length ? `\n${tail}` : ""}`;
 }
 
-// The text without the section of `heading`, up to the next level-two heading.
-function withoutSection(text: string, heading: string): string {
+/** The text without the section of `heading`, up to the next level-two heading. */
+export function withoutSection(text: string, heading: string): string {
   const lines = text.split("\n");
   const start = lines.findIndex(isHeading(heading));
   if (start === -1) return text;
   let end = lines.findIndex((line, i) => i > start && /^## /.test(line));
   if (end === -1) end = lines.length;
   return [...lines.slice(0, start), ...lines.slice(end)].join("\n");
+}
+
+/** The section of `heading` up to the next level-two heading, or undefined. */
+export function sectionOf(text: string, heading: string): string | undefined {
+  const lines = text.split("\n");
+  const start = lines.findIndex(isHeading(heading));
+  if (start === -1) return undefined;
+  let end = lines.findIndex((line, i) => i > start && /^## /.test(line));
+  if (end === -1) end = lines.length;
+  return lines.slice(start, end).join("\n");
 }
 
 const hasAgentSkills = (text: string | null) =>

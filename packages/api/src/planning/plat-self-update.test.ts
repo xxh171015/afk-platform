@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -205,6 +206,70 @@ describe("the plat that just replaced an older one", () => {
       "skills: replaced in this repo with the platform's: afk-setup",
     );
     expect(reruns).toEqual([]);
+  });
+
+  it("backs up a same-named skill that is not in the historical table before overwrite", async () => {
+    await ws.plat(backend.dir, ["sync"], undefined, {
+      env: { HOME: home },
+      platPath: "",
+    });
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "a hand-edited to-spec\n",
+    );
+
+    const result = await platFrom(
+      platFileWith(bundle),
+      ["project", "show", "1"],
+      {
+        AFK_PLAT_UPDATED_FROM: "0.2.0",
+      },
+    );
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(join(ws.afkHome, "removed"));
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe(readSkillsPackage()["to-spec/SKILL.md"]);
+  });
+
+  it("does not add or overwrite the five old names when afk-to-spec is already there", async () => {
+    await ws.plat(backend.dir, ["sync"], undefined, {
+      env: { HOME: home },
+      platPath: "",
+    });
+    mkdirSync(join(backend.dir, ".agents/skills/afk-to-spec"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md"),
+      "new layout\n",
+    );
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "native to-spec\n",
+    );
+    rmSync(join(backend.dir, ".agents/skills/grilling"), {
+      recursive: true,
+      force: true,
+    });
+
+    await platFrom(platFileWith(bundle), ["project", "show", "1"], {
+      AFK_PLAT_UPDATED_FROM: "0.2.0",
+    });
+
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("native to-spec\n");
+    expect(existsSync(join(backend.dir, ".agents/skills/grilling"))).toBe(
+      false,
+    );
   });
 });
 

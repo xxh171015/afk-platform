@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gitOrThrow } from "@afk/pipeline";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -82,6 +83,7 @@ describe("plat update at project level", () => {
       "backend",
       "https://github.com/acme/backend.git",
     );
+    skill(backend.dir, "afk-setup");
 
     const updated = await update(backend);
 
@@ -121,6 +123,63 @@ describe("plat update at project level", () => {
       "replaced in this repo with the platform's: afk-setup, to-spec",
     );
     expectThePackageIn(backend.dir);
+  });
+
+  it("backs up a same-named skill that is not in the historical table before overwrite", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/backup-update.git",
+    );
+    skill(backend.dir, "afk-setup");
+    skill(backend.dir, "to-spec", "a hand-edited to-spec\n");
+
+    const updated = await update(backend);
+
+    expect(updated.code).toBe(0);
+    expect(updated.stdout).toContain(join(ws.afkHome, "removed"));
+    expectThePackageIn(backend.dir);
+    const root = join(ws.afkHome, "removed");
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      if (!existsSync(dir)) return;
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (full.endsWith("/to-spec/SKILL.md"))
+          found.push(readFileSync(full, "utf8"));
+      }
+    };
+    walk(root);
+    expect(found).toContain("a hand-edited to-spec\n");
+  });
+
+  it("does not add or overwrite the five old names on plat update when afk-to-spec is already there", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/update-new-layout.git",
+    );
+    skill(backend.dir, "afk-setup");
+    mkdirSync(join(backend.dir, ".agents/skills/afk-to-spec"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md"),
+      "new layout\n",
+    );
+    skill(backend.dir, "to-spec", "native to-spec\n");
+
+    const updated = await update(backend);
+
+    expect(updated.code).toBe(0);
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("native to-spec\n");
+    expect(existsSync(join(backend.dir, ".agents/skills/grilling"))).toBe(
+      false,
+    );
   });
 });
 
@@ -252,6 +311,148 @@ describe("plat sync puts the platform's skills in the planning repo", () => {
     ).toBe(true);
     expect(again.stdout).toContain(
       "skills: the platform's, up to date in this repo",
+    );
+  });
+
+  function removedCopies(name: string): string[] {
+    const root = join(ws.afkHome, "removed");
+    if (!existsSync(root)) return [];
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (full.endsWith(`/${name}/SKILL.md`))
+          found.push(readFileSync(full, "utf8"));
+      }
+    };
+    walk(root);
+    return found;
+  }
+
+  it("backs up a same-named skill that is not in the historical table before overwrite, and updates an in-table old version in place", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/backup-sync.git",
+    );
+    await platIn(backend.dir, ["sync"]);
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "a hand-edited to-spec\n",
+    );
+
+    const synced = await platIn(backend.dir, ["sync"]);
+
+    expect(synced.stdout).toContain(join(ws.afkHome, "removed"));
+    expect(removedCopies("to-spec")).toContain("a hand-edited to-spec\n");
+    expectThePackageIn(backend.dir);
+
+    const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+    rmSync(join(backend.dir, ".agents/skills/grilling"), {
+      recursive: true,
+      force: true,
+    });
+    mkdirSync(join(backend.dir, ".agents/skills/grilling"), {
+      recursive: true,
+    });
+    for (const path of spawnSync(
+      "git",
+      [
+        "ls-tree",
+        "-r",
+        "--name-only",
+        "868aff8c5b7eb9636a289d7b898dd0b3f87a0219",
+        "--",
+        "skills/grilling",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    )
+      .stdout.split("\n")
+      .filter(Boolean)) {
+      const rel = path.slice("skills/grilling/".length);
+      const full = join(backend.dir, ".agents/skills/grilling", rel);
+      mkdirSync(join(full, ".."), { recursive: true });
+      writeFileSync(
+        full,
+        spawnSync(
+          "git",
+          ["show", `868aff8c5b7eb9636a289d7b898dd0b3f87a0219:${path}`],
+          {
+            cwd: repoRoot,
+            encoding: "utf8",
+          },
+        ).stdout,
+      );
+    }
+    const beforeBackup = removedCopies("grilling");
+    await platIn(backend.dir, ["sync"]);
+    expect(removedCopies("grilling")).toEqual(beforeBackup);
+    expectThePackageIn(backend.dir);
+  });
+
+  it("backs up a real .claude skill directory per path when .agents is already the platform's", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/per-path.git",
+    );
+    await platIn(backend.dir, ["sync"]);
+    rmSync(join(backend.dir, ".claude/skills/to-spec"), {
+      recursive: true,
+      force: true,
+    });
+    mkdirSync(join(backend.dir, ".claude/skills/to-spec"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(backend.dir, ".claude/skills/to-spec/SKILL.md"),
+      "edited claude to-spec\n",
+    );
+
+    const synced = await platIn(backend.dir, ["sync"]);
+
+    expect(removedCopies("to-spec")).toContain("edited claude to-spec\n");
+    expect(synced.stdout).toContain(".claude/skills/to-spec");
+    expect(
+      lstatSync(join(backend.dir, ".claude/skills/to-spec")).isSymbolicLink(),
+    ).toBe(true);
+    expectThePackageIn(backend.dir);
+  });
+
+  it("does not add or overwrite the five old names when .agents/skills/afk-to-spec is already there", async () => {
+    const backend = ws.checkout(
+      "backend",
+      "https://github.com/acme/new-layout.git",
+    );
+    await platIn(backend.dir, ["sync"]);
+    mkdirSync(join(backend.dir, ".agents/skills/afk-to-spec"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(backend.dir, ".agents/skills/afk-to-spec/SKILL.md"),
+      "new layout\n",
+    );
+    writeFileSync(
+      join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+      "native to-spec\n",
+    );
+    rmSync(join(backend.dir, ".agents/skills/grilling"), {
+      recursive: true,
+      force: true,
+    });
+
+    const synced = await platIn(backend.dir, ["sync"]);
+
+    expect(
+      readFileSync(
+        join(backend.dir, ".agents/skills/to-spec/SKILL.md"),
+        "utf8",
+      ),
+    ).toBe("native to-spec\n");
+    expect(existsSync(join(backend.dir, ".agents/skills/grilling"))).toBe(
+      false,
+    );
+    expect(synced.stdout).not.toContain(
+      "replaced in this repo with the platform's: to-spec",
     );
   });
 
