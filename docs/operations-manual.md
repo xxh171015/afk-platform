@@ -361,15 +361,22 @@ plat spec confirm S-n       # 从这一刻起开始实现
 
 固定的 SHA 只写在 `packages/shared/src/skills-sha.ts`（常量 `SKILLS_SHA`）。**不要手改 `skills/upstream/`**（编辑器的格式化也算）：适配写进 `skills/local/` 并登记原因。平台自己的规划规则写进平台的文件——通用的写进 tracker 文档模板（`packages/cli/templates/`）或 `plat init` 写的规划约定（`packages/cli/src/agent-docs.ts`），只对本仓库成立的写进 `CLAUDE.md`。
 
-**在同步脚本（`scripts/skills-sync.ts`）落地之前，不要同步上游。** 不要改 `SKILLS_SHA`，也不要从 mattpocock/skills 重写 `skills/upstream/`。
+人手动跑一次同步脚本（不进 CI、不定时）：
 
-同步脚本落地之后，升级在**一个提交**里做完下面几步：
+```sh
+node scripts/skills-sync.ts [--to <sha>] [--checkout <mattpocock/skills 目录>] [--check]
+```
 
-1. 把 `SKILLS_SHA` 改成新的 commit（在 mattpocock/skills 的 checkout 里 `git fetch` 后确认它存在）。
-2. 跑同步脚本（见该脚本的用法）。
-3. 看 `git diff skills/`：matt 改了什么；按需要改覆盖层引用的步骤、tracker 文档模板，以及 `skills/local/` 里三方合并留下的冲突。
-4. 改覆盖层声明的 SHA，让它和新常量一致。
-5. `pnpm check`：`VENDORED.md` 的 SHA 和常量不一致、适配登记对不上、提示词引用的 skill 没在挂载目录里时，守卫测试会失败。
+不给 `--checkout` 就克隆 https://github.com/mattpocock/skills 到临时目录；不给 `--to` 就用上游 `main` 最新。`--check` 只报告哪些适配会冲突、模型可调用 skill 的登记对不对、平台依赖的上游原句还在不在，不写文件。
+
+脚本会先验 `skills/upstream/` 没被手改、`skills/local/` 没有没解决的冲突标记，再列出两个 SHA 之间碰到取用文件的提交，然后重写 `skills/upstream/`、`VENDORED.md` 和 `SKILLS_SHA`，并用 `git merge-file --diff3` 把适配合进 `skills/local/`。覆盖层和 tracker 文档模板首行的 SHA **故意不改**，逼人核对。
+
+升级在**一个提交**里做完下面几步：
+
+1. 跑 `node scripts/skills-sync.ts`（可先 `--check`；`--to` 钉住某次提交，`--checkout` 用已有的 matt 仓库）。
+2. 看 `git diff skills/`：matt 改了什么；按需要改覆盖层引用的步骤、tracker 文档模板，以及 `skills/local/` 里三方合并留下的冲突。若适配已被上游吸收，按脚本提示从 `ADAPTED` 去掉那一条。
+3. 改覆盖层和 tracker 文档模板首行声明的 SHA，让它和新常量一致。
+4. `pnpm check`：`VENDORED.md` 的 SHA 和常量不一致、适配登记对不上、提示词引用的 skill 没在挂载目录里时，守卫测试会失败。
 
 合并后 `git pull`，再 `scripts/restart.sh worker` 即可，不必先手跑 `pnpm install`：依赖变了脚本会先装，worker 用上新 skill（旧 worker 排空手上的作业再退出）。装失败时旧进程照常在跑。规划机器不用操作：平台发出的 plat 变了，规划机器上的 plat 下一条命令就替换自己、重装 skill、重写规划文件（见 1.2 节「以后平台升级了」）。
 
