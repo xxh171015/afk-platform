@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
+import { skillFile } from "@afk/shared/skills-lib";
 import { SKILLS_SHA } from "@afk/shared/skills-sha";
-import { readSkillSnapshot } from "@afk/shared/skills-snapshot";
 import { readTicketFiles } from "@afk/shared/ticket-files";
 import { describe, expect, it } from "vitest";
 import { renderTrackerDoc } from "./tracker-doc.ts";
@@ -67,9 +67,7 @@ describe("renderTrackerDoc", () => {
   });
 
   it("puts the GitHub seed template in, byte for byte, for a GitHub repo", () => {
-    const seed = readSkillSnapshot(
-      "setup-matt-pocock-skills/issue-tracker-github.md",
-    );
+    const seed = skillFile("setup-matt-pocock-skills/issue-tracker-github.md");
     expect(renderTrackerDoc(single, "backend")).toContain(seed);
   });
 
@@ -89,9 +87,7 @@ describe("renderTrackerDoc", () => {
   });
 
   it("puts the GitLab seed template in, and routes to glab, for a GitLab repo", () => {
-    const seed = readSkillSnapshot(
-      "setup-matt-pocock-skills/issue-tracker-gitlab.md",
-    );
+    const seed = skillFile("setup-matt-pocock-skills/issue-tracker-gitlab.md");
     const doc = renderTrackerDoc(
       {
         id: 5,

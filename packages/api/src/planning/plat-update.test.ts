@@ -12,11 +12,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { gitOrThrow } from "@afk/pipeline";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readSkillsPackage } from "../../../cli/src/skills-package-text.ts";
 import {
   type Checkout,
   type PlatWorkspace,
@@ -38,24 +38,8 @@ afterEach(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-// The platform's skills package: every file under skills/<name>/, by its path under skills/.
-const packageRoot = fileURLToPath(
-  new URL("../../../../skills", import.meta.url),
-);
 function packageFiles(): Record<string, string> {
-  const files: Record<string, string> = {};
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else {
-        const path = relative(packageRoot, full);
-        if (path.includes("/")) files[path] = readFileSync(full, "utf8");
-      }
-    }
-  };
-  walk(packageRoot);
-  return files;
+  return readSkillsPackage();
 }
 const ALL = [
   "afk-setup",

@@ -8,9 +8,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readSkillsPackage } from "../../../cli/src/skills-package-text.ts";
 import {
   type Checkout,
   type PlatWorkspace,
@@ -43,8 +43,6 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
 });
-
-const SKILLS = fileURLToPath(new URL("../../../../skills", import.meta.url));
 
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
@@ -202,7 +200,7 @@ describe("the plat that just replaced an older one", () => {
         join(backend.dir, ".agents/skills/afk-setup/SKILL.md"),
         "utf8",
       ),
-    ).toBe(readFileSync(join(SKILLS, "afk-setup/SKILL.md"), "utf8"));
+    ).toBe(readSkillsPackage()["afk-setup/SKILL.md"]);
     expect(result.stderr).toContain(
       "skills: replaced in this repo with the platform's: afk-setup",
     );

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Io, run } from "@afk/cli";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readSkillsPackage } from "../../../cli/src/skills-package-text.ts";
 import {
   createMigratedTestDatabase,
   type TestDatabase,
@@ -26,7 +27,7 @@ afterEach(async () => {
   await db.drop();
 });
 
-const SKILLS = fileURLToPath(new URL("../../../../skills", import.meta.url));
+const PACKAGE = readSkillsPackage();
 
 // The tracker doc a developer who ran `plat tracker-doc` for the project's first repo would have committed, so that
 // these tests see no tracker doc warning on stderr.
@@ -65,7 +66,9 @@ async function plat(...args: string[]) {
         return await committedTrackerDoc(api.url);
       // the platform's skills, as plat sync puts them in the planning repo
       const skill = /^\.\/\.agents\/skills\/(.+)$/.exec(path);
-      return readFileSync(skill?.[1] ? join(SKILLS, skill[1]) : path, "utf8");
+      if (skill?.[1] && PACKAGE[skill[1]] !== undefined)
+        return PACKAGE[skill[1]] as string;
+      return readFileSync(path, "utf8");
     },
     readDirectory: async (path) =>
       readdirSync(path).map((name) => ({

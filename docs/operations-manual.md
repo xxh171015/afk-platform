@@ -64,7 +64,7 @@ scripts/restart.sh worker # 新 worker 立刻接活；旧 worker 收到 SIGUSR2�
 
 **skill 只在规划仓库里，只在这台机器上。**
 
-- plat 自己带着平台的 skill 包（仓库的 `skills/`），写成和 `npx skills add -a cursor -a claude-code` 相同的布局：文件放在 `.agents/skills/<名字>`，`.claude/skills/<名字>` 是指向它的链接。
+- plat 自己带着平台的 skill 包（内部库解析后的规划 skill 和 `skills/own/afk-setup`），写成和 `npx skills add -a cursor -a claude-code` 相同的布局：文件放在 `.agents/skills/<名字>`，`.claude/skills/<名字>` 是指向它的链接。
 - 这些路径写进这个仓库的 `.git/info/exclude`，`git status` 里看不到，也不会被提交。
 - 平台从不往全局装 skill，也不改你全局已有的 skill。以前平台往全局装过的副本，plat 会用一行提示怎么删，不替你删。
 - 规划仓库已经提交了同名 skill 的，plat 不覆盖，`plat doctor` 标红，由你决定怎么处理。
@@ -109,7 +109,7 @@ Matt 的其他 skill（tdd、diagnosing-bugs 等）需要的话，自己用 `npx
 | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 托管：GitHub App 已装到这个仓库并有 Contents 写、Pull requests 写、Issues 写、Checks 读、Commit statuses 读；GitLab 上令牌用户是项目成员 | 开 PR / MR、转 ready、删分支、在平台开出的 PR 上写人审意见汇总评论都靠它。`plat init` 每次都让持有凭据的 worker 检查一遍，之后每天再查；没装、权限不够或不是成员时给出修复说明。令牌用户能直推默认分支、Developers 能合并，M3 只提示。剩 30 天到期时页面和 macOS 通知提醒一次。                                                                                            |
 | 默认分支是远端 HEAD 所指的分支（常见是 `main`），代码推到了远端                                                                          | 平台只 clone 远端。规划时改的文件是例外：**不用提交也不用推**，`plat spec confirm` 列出本地改动由人选哪些交给平台（见第 1 步、第 4 步）。                                                                                                                                                                                                                                  |
-| `.sandcastle/gates.yaml`                                                                                                                 | 门禁：`setup` 加若干条命令（typecheck、test、lint……），其中一条写 JUnit 并在 `junit` 里给出路径。`plat repo check <仓库名> --branch <分支>` 让平台在沙箱里对推上去的分支跑一遍，打印哪条失败和输出结尾。格式见 `skills/afk-setup/gates.md`。                                                                                                                               |
+| `.sandcastle/gates.yaml`                                                                                                                 | 门禁：`setup` 加若干条命令（typecheck、test、lint……），其中一条写 JUnit 并在 `junit` 里给出路径。`plat repo check <仓库名> --branch <分支>` 让平台在沙箱里对推上去的分支跑一遍，打印哪条失败和输出结尾。格式见 `skills/own/afk-setup/gates.md`。                                                                                                                               |
 | `AGENTS.md` / 编码规范                                                                                                                   | 无人值守的 agent 会读它，前后端仓库都要有。要写明怎么跑测试，以及「无人值守运行」：遇到只有人能定的事，输出 `cannot-proceed` 结束。                                                                                                                                                                                                                                        |
 | （场景 B 的前端）契约副本                                                                                                                | 前端有 `contract/openapi.yaml`，并由它生成 client（试点是 `src/api/schema.d.ts`）；票里写 `contract:` 时，平台会把后端契约送到前端票，agent 要把副本更新成一致。                                                                                                                                                                                                           |
 | （有联调票时）联调环境                                                                                                                   | 不在接入时配：需求要联调时，`/to-tickets` 按 tracker 文档的「Integration tickets」把缺的东西拆成票，放在同一个需求里（被依赖的仓库加 `.sandcastle/integration/compose.yaml`、`seed-<仓库名>` 种子服务；e2e 所在仓库加**它已经在跑的**联调命令，把 JUnit 写到 `reports/e2e-junit.xml`）。不是每个仓库都要 `npm run e2e`。`plat tickets import` 发现缺了又没有票补时会警告。 |
@@ -350,21 +350,26 @@ plat spec confirm S-n       # 从这一刻起开始实现
 
 ## 9. 升级 skills SHA
 
-平台从 mattpocock/skills 取的东西都原样复制在本仓库里，是唯一来源，运行时不再需要 Matt 仓库的 checkout：
+平台从 mattpocock/skills 取的东西都原样放在本仓库的 `skills/` 里，是唯一来源，运行时不再需要 Matt 仓库的 checkout：
 
-| 位置                               | 内容                                                            | 谁用                                                           |
-| ---------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------- |
-| `skills/`                          | grill-with-docs、grilling、domain-modeling、to-spec、to-tickets | 规划机器：plat 自带，`plat sync` 和 afk-setup 一起写进规划仓库 |
-| `packages/pipeline/skills/`        | implement、tdd、code-review、codebase-design                    | worker 只读挂进沙箱                                            |
-| `packages/shared/skills-snapshot/` | setup-matt-pocock-skills 的种子模板                             | `plat init`、`plat tracker-doc`                                |
+| 位置                        | 内容                                                                                          | 谁用                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `skills/upstream/`          | 固定 SHA 的原文（规划 skill、沙箱 skill、附件 skill、种子模板），`VENDORED.md` 记 SHA 和 sha256 | 内部库解析                                                           |
+| `skills/local/`             | 改过的文件（今天是 to-spec、to-tickets 里 `/afk-setup`）                                      | 覆盖同路径的 upstream                                                |
+| `skills/own/`               | 平台自己的 skill（afk-setup）                                                                 | 规划机器：plat 自带，和解析后的规划 skill 一起写进规划仓库           |
+| `packages/pipeline/skills/` | implement、tdd、code-review、codebase-design（与内部库解析结果逐字节相同）                      | worker 只读挂进沙箱；同步脚本上线、worker 改为生成这份目录之前不要改 |
 
-固定的 SHA 只写在 `packages/shared/src/skills-sha.ts`（常量 `SKILLS_SHA`），每个目录的 `VENDORED.md` 记下复制时的 SHA 和每个复制文件的 sha256，守卫测试保证 SHA 一致、文件没被改过。**副本不手改**（编辑器的格式化也算）：平台自己的规划规则写进平台的文件——通用的写进 tracker 文档模板（`packages/cli/templates/`）或 `plat init` 写的规划约定（`packages/cli/src/agent-docs.ts`），只对本仓库成立的写进 `CLAUDE.md`（`AGENTS.md` 也给 worker 读，不放规划规则）。唯一的例外是 to-spec、to-tickets 里把 `/setup-matt-pocock-skills` 换成 `/afk-setup`，由刷新脚本做。升级时在**一个提交**里做完下面几步：
+固定的 SHA 只写在 `packages/shared/src/skills-sha.ts`（常量 `SKILLS_SHA`）。**不要手改 `skills/upstream/`**（编辑器的格式化也算）：适配写进 `skills/local/` 并登记原因。平台自己的规划规则写进平台的文件——通用的写进 tracker 文档模板（`packages/cli/templates/`）或 `plat init` 写的规划约定（`packages/cli/src/agent-docs.ts`），只对本仓库成立的写进 `CLAUDE.md`。
+
+**在同步脚本（`scripts/skills-sync.ts`）落地之前，不要同步上游。** 不要改 `SKILLS_SHA`，也不要从 mattpocock/skills 重写 `skills/upstream/`。
+
+同步脚本落地之后，升级在**一个提交**里做完下面几步：
 
 1. 把 `SKILLS_SHA` 改成新的 commit（在 mattpocock/skills 的 checkout 里 `git fetch` 后确认它存在）。
-2. 跑刷新脚本：`node scripts/refresh-skills-snapshot.ts <skills checkout 路径>`。它从那个 commit 把上表三处整个重写（附上游 LICENSE 和 `VENDORED.md`）。对当前 SHA 重跑，什么都不会变。
-3. 看这三处的 `git diff`：matt 改了什么；按需要改覆盖层引用的步骤和 tracker 文档模板。
+2. 跑同步脚本（见该脚本的用法）。
+3. 看 `git diff skills/`：matt 改了什么；按需要改覆盖层引用的步骤、tracker 文档模板，以及 `skills/local/` 里三方合并留下的冲突。
 4. 改覆盖层声明的 SHA，让它和新常量一致。
-5. `pnpm check`：`VENDORED.md` 的 SHA 和常量不一致、提示词引用的 skill 没在挂载目录里时，守卫测试会失败。
+5. `pnpm check`：`VENDORED.md` 的 SHA 和常量不一致、适配登记对不上、提示词引用的 skill 没在挂载目录里时，守卫测试会失败。
 
 合并后 `git pull`，再 `scripts/restart.sh worker` 即可，不必先手跑 `pnpm install`：依赖变了脚本会先装，worker 用上新 skill（旧 worker 排空手上的作业再退出）。装失败时旧进程照常在跑。规划机器不用操作：平台发出的 plat 变了，规划机器上的 plat 下一条命令就替换自己、重装 skill、重写规划文件（见 1.2 节「以后平台升级了」）。
 

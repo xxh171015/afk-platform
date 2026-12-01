@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SNAPSHOT_FILES, snapshotPath } from "@afk/shared/skills-snapshot";
 import { build, type Plugin } from "esbuild";
+import { readSkillsPackage } from "../../../cli/src/skills-package-text.ts";
 
 // plat as one file that runs with node alone (GET /cli/plat.mjs): /afk-setup puts it on a planning machine that has
 // no checkout of the platform. The modules that read files from the disk get the files written into them.
@@ -34,21 +34,22 @@ export const ${name} = (file) => {
 };
 `;
 
+const treeFiles = (dir: string): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(filesUnder(dir)).filter(([path]) => path.includes("/")),
+  );
+
 const inlineFiles: Plugin = {
   name: "inline-files",
   setup(builder) {
     const replaced: Record<string, () => string> = {
-      [at("packages/shared/src/skills-snapshot-text.ts")]: () =>
-        reader(
-          "readRepoText",
-          Object.fromEntries(
-            SNAPSHOT_FILES.map((file) => {
-              const path = snapshotPath(file);
-              return [path, readFileSync(at(path), "utf8")];
-            }),
-          ),
-          "file",
-        ),
+      [at("packages/shared/src/skills-lib-text.ts")]: () =>
+        `export const readSkillsTree = () => (${JSON.stringify({
+          upstream: treeFiles(at("skills/upstream")),
+          local: treeFiles(at("skills/local")),
+          own: treeFiles(at("skills/own")),
+        })});
+`,
       [at("packages/cli/src/template-text.ts")]: () =>
         reader(
           "readTemplateText",
@@ -56,13 +57,7 @@ const inlineFiles: Plugin = {
           'file + ".md"',
         ),
       [at("packages/cli/src/skills-package-text.ts")]: () =>
-        `export const readSkillsPackage = () => (${JSON.stringify(
-          Object.fromEntries(
-            Object.entries(filesUnder(at("skills"))).filter(([path]) =>
-              path.includes("/"),
-            ),
-          ),
-        )});
+        `export const readSkillsPackage = () => (${JSON.stringify(readSkillsPackage())});
 `,
     };
     builder.onLoad({ filter: /-text\.ts$/ }, (args) => {
