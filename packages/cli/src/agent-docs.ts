@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GLOSSARY_MAP_PATH } from "@afk/shared";
-import { readSkillSnapshot } from "@afk/shared/skills-snapshot";
+import { skillFile } from "@afk/shared/skills-lib";
 import { isTracked } from "./git-exclude.ts";
 import { TRACKER_DOC_PATH } from "./init.ts";
 
@@ -107,7 +107,7 @@ export function planAgentDocs(dir: string, afkHome: string): AgentDoc[] {
     docs.push({
       path,
       before,
-      after: before ?? readSkillSnapshot(template),
+      after: before ?? skillFile(template),
       tracked: isTracked(dir, path),
     });
   }

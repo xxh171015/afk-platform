@@ -1,14 +1,11 @@
 import { type HostKind, pullPhrase } from "@afk/shared";
 import { PLATFORM_VERSION } from "@afk/shared/platform-version";
+import { skillFile } from "@afk/shared/skills-lib";
 import { SKILLS_SHA } from "@afk/shared/skills-sha";
-import {
-  readSkillSnapshot,
-  type SnapshotFile,
-} from "@afk/shared/skills-snapshot";
 import { readTemplateText } from "./template-text.ts";
 
 // The planning repo's docs/agents/issue-tracker.md, generated per project and repo from the templates under
-// packages/cli/templates/ and the seed template of the repo's code host in the skills snapshot. Pure: it prints, it
+// packages/cli/templates/ and the seed template of the repo's code host in the skills lib. Pure: it prints, it
 // never writes a file or runs git (docs/specs/m1-platform.md「plat tracker-doc」).
 
 export interface TrackerDocProject {
@@ -29,7 +26,7 @@ const HOSTS: Record<
   {
     name: string;
     cli: string;
-    seed: SnapshotFile;
+    seed: string;
     protectedPath: string;
     protectedExample: string;
   }
@@ -120,7 +117,7 @@ export function renderTrackerDoc(
     ...(ticketRepos.length > 1
       ? [fill(template("integration"), values).trim()]
       : []),
-    `## On ${host.name} (\`${host.cli}\`)\n\n${readSkillSnapshot(host.seed).trim()}`,
+    `## On ${host.name} (\`${host.cli}\`)\n\n${skillFile(host.seed).trim()}`,
   ];
   return `${parts.join("\n\n")}\n`;
 }

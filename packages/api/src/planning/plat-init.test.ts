@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitOrThrow } from "@afk/pipeline";
-import { readSkillSnapshot } from "@afk/shared/skills-snapshot";
+import { skillFile } from "@afk/shared/skills-lib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type PlatWorkspace, platWorkspace } from "../test/plat-workspace.ts";
 
@@ -387,10 +387,10 @@ describe("plat init", () => {
     const read = (path: string) =>
       readFileSync(join(backend.dir, path), "utf8");
     expect(read("docs/agents/domain.md")).toBe(
-      readSkillSnapshot("setup-matt-pocock-skills/domain.md"),
+      skillFile("setup-matt-pocock-skills/domain.md"),
     );
     expect(read("docs/agents/triage-labels.md")).toBe(
-      readSkillSnapshot("setup-matt-pocock-skills/triage-labels.md"),
+      skillFile("setup-matt-pocock-skills/triage-labels.md"),
     );
     expect(read("AGENTS.md")).toBe("# agents\n");
     const claude = read("CLAUDE.local.md");

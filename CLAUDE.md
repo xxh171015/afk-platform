@@ -2,7 +2,7 @@
 
 ## 本机用哪份 skill
 
-用 `.claude/skills/` 里的 Matt 原版（软链到 `.agents/skills/`，按 `skills-lock.json` 装的）。`packages/pipeline/skills/` 是 worker 挂进沙箱的副本，根目录 `skills/` 是装到各团队规划机器上的副本：本机开发不读它们，也不手改（见各自的 `VENDORED.md`）。
+用 `.claude/skills/` 里的 Matt 原版（软链到 `.agents/skills/`，按 `skills-lock.json` 装的）。内部库在 `skills/upstream/`（固定 SHA 的原文）、`skills/local/`（登记过的适配）、`skills/own/`（afk-setup）。`packages/pipeline/skills/` 是 worker 挂进沙箱的副本，与内部库解析结果逐字节相同：本机开发不读那份副本，也不手改（见 `VENDORED.md`）。
 
 ## 本机平台栈（checkout / 重启 / 镜像）
 
@@ -10,7 +10,7 @@
 
 ## 在这个仓库里规划（grill / to-spec / to-tickets）
 
-`skills/` 里的规划 skill 是 Matt 原文的复制，会装到每个团队的规划机器上，只对这个仓库成立的规划规则写在这里，不写进那些副本。
+规划机器上装的是内部库解析后的规划 skill（`skills/local/` 覆盖 `skills/upstream/`，加上 `skills/own/afk-setup`）。只对这个仓库成立的规划规则写在这里，不写进那些文件。
 
 - 推荐答案里说到平台现在怎么做（票的阶段、需求收尾、什么只跑一次、什么会重试）时，先读源码再推荐：从 `AGENTS.md` 的目录说明出发，读 `stage-flow.ts`、`finalize-flow.ts` 这类它点名的文件。没读过就不要当事实说，把问题留到下一轮去查。
 - 同一个行为在**票的流水线**和**需求收尾**（联调、最终 e2e 之类）两条路上都要成立时，验收标准里把两条路都写出来，审查才能发现只修了一边的改动。

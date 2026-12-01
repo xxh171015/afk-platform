@@ -1253,7 +1253,7 @@ describe("the prompts", () => {
 
   it("has afk-setup write how to run a single test file into AGENTS.md", () => {
     const skill = readFileSync(
-      join(PROMPT_DIR, "../../../skills/afk-setup/SKILL.md"),
+      join(PROMPT_DIR, "../../../skills/own/afk-setup/SKILL.md"),
       "utf8",
     );
     expect(skill).toMatch(/AGENTS\.md[\s\S]*how to run a single test file/);
@@ -1261,7 +1261,7 @@ describe("the prompts", () => {
 
   it("has afk-setup list the repo's existing standards documents in AGENTS.md", () => {
     const skill = readFileSync(
-      join(PROMPT_DIR, "../../../skills/afk-setup/SKILL.md"),
+      join(PROMPT_DIR, "../../../skills/own/afk-setup/SKILL.md"),
       "utf8",
     );
     expect(skill).toMatch(

@@ -1,13 +1,13 @@
-import { readSkillSnapshot } from "./skills-snapshot.ts";
+import { skillFile } from "./skills-lib.ts";
 
 export { uncoveredUserStories, userStoriesOf } from "./user-stories.ts";
 
 const h2Names = (text: string): string[] =>
   [...text.matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1] as string);
 
-/** The `## ` section names of the to-spec template, in order, read from the snapshot of the skill. */
+/** The `## ` section names of the to-spec template, in order, read from the resolved skill. */
 export function specTemplateSections(): string[] {
-  const content = readSkillSnapshot("to-spec/SKILL.md");
+  const content = skillFile("to-spec/SKILL.md");
   const template = /<spec-template>([\s\S]*?)<\/spec-template>/.exec(content);
   if (!template?.[1]) throw new Error("to-spec has no <spec-template>");
   return [...template[1].matchAll(/^## (.+?)\s*$/gm)].map(

@@ -1,7 +1,7 @@
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 import { formatDisplayId } from "./display-id.ts";
-import { readSkillSnapshot } from "./skills-snapshot.ts";
+import { skillFile } from "./skills-lib.ts";
 import type { ImportFile } from "./ticket-import.ts";
 
 // A ticket is one markdown file: a front matter with the title and the platform's fields, then the body, which is
@@ -9,7 +9,7 @@ import type { ImportFile } from "./ticket-import.ts";
 // planImport. The body is kept as written but for CRLF -> LF and the blank lines at its end; the acceptance
 // criteria are read out of it, never written a second time.
 //
-// Not exported from the package entry: the section names come from the skills snapshot, which is read from disk.
+// Not exported from the package entry: the section names come from the resolved to-tickets skill.
 
 export interface TicketFile {
   name: string; // the file's name, e.g. be-export.md
@@ -59,7 +59,7 @@ function templateSections(): {
   acceptance: string;
   blockedBy: string;
 } {
-  const skill = readSkillSnapshot("to-tickets/SKILL.md");
+  const skill = skillFile("to-tickets/SKILL.md");
   const template = /<issue-template>([\s\S]*?)<\/issue-template>/.exec(
     skill,
   )?.[1];
